@@ -15,8 +15,16 @@ import {
   SanctuaryOverlay,
   ShopModal,
 } from './Overlays';
+import { AscensionModal, SequenceTreeModal } from './SequenceModal';
 import { TouchControls } from './TouchControls';
-import { ControlMode, HudSnapshot, MetaSave, MetaUpgradeDef, WeaponId } from './types';
+import {
+  ControlMode,
+  HudSnapshot,
+  MetaSave,
+  MetaUpgradeDef,
+  PlayablePathwayId,
+  WeaponId,
+} from './types';
 
 interface GameViewProps {
   onOpenCodex: () => void;
@@ -26,10 +34,11 @@ const INITIAL_SNAP: HudSnapshot = {
   phase: 'sanctuary',
   hp: 115,
   maxHp: 115,
-  spirit: 100,
-  maxSpirit: 100,
+  spirit: 110,
+  maxSpirit: 110,
   madness: 0,
-  ultimateCharge: 20,
+  digestion: 0,
+  ultimateCharge: 22,
   dashCharges: 2,
   maxDashCharges: 2,
   dashCooldownRatio: 1,
@@ -45,10 +54,21 @@ const INITIAL_SNAP: HudSnapshot = {
   actName: '第一幕 · 廷根雾巷',
   sequenceLevel: 9,
   sequenceName: '占卜家',
+  sequenceTierLabel: '低序列',
+  actingRule: '以灵视洞悉危险，精准闪避敌方攻势',
+  pathwayId: 'fool',
+  pathwayName: '占卜家途径',
+  pathwayColor: '#c8a258',
+  sefirahGroupId: 'sefirah_castle',
+  lineage: [],
+  ascensionOptions: [],
+  canSwitchPathwayNext: false,
   weaponId: 'revolver',
   revivesLeft: 0,
   enemiesRemaining: 0,
   roomCleared: false,
+  doors: [],
+  autoAttack: false,
   comboCount: 0,
   kills: 0,
   elapsedSec: 0,
@@ -71,11 +91,13 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
   const engineRef = useRef<GameEngine | null>(null);
 
   const [meta, setMeta] = useState<MetaSave>(() => loadMetaSave());
+  const [selectedPathway, setSelectedPathway] = useState<PlayablePathwayId>('fool');
   const [selectedWeapon, setSelectedWeapon] = useState<WeaponId>('revolver');
   const [snap, setSnap] = useState<HudSnapshot>(INITIAL_SNAP);
   const [muted, setMuted] = useState(false);
   const [controlMode, setControlMode] = useState<ControlMode>('auto');
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouchDevice());
+  const [showSequenceTree, setShowSequenceTree] = useState(false);
 
   useEffect(() => {
     const onFirstTouch = () => setIsTouchDevice(true);
@@ -95,6 +117,7 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
             ...prev,
             shards: prev.shards + res.shardsEarned,
             bestChamber: Math.max(prev.bestChamber, res.chamber),
+            bestSequence: Math.min(prev.bestSequence, res.sequenceLevel),
             runsCompleted: prev.runsCompleted + (res.victory ? 1 : 0),
             totalKills: prev.totalKills + res.kills,
           };
@@ -122,17 +145,47 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
     engineRef.current?.setControlMode(controlMode);
   }, [controlMode]);
 
-  // Keyboard shortcuts 1/2/3 for Boon selection
+  // Keyboard shortcuts for Tab (Sequence Tree), 1-4 (Ascension / Boons)
   useEffect(() => {
-    if (snap.phase !== 'boon_select') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === '1') engineRef.current?.chooseBoon(0);
-      if (e.key === '2') engineRef.current?.chooseBoon(1);
-      if (e.key === '3') engineRef.current?.chooseBoon(2);
+      if (e.code === 'Tab' && (snap.phase === 'playing' || snap.phase === 'paused')) {
+        e.preventDefault();
+        setShowSequenceTree((prev) => {
+          const next = !prev;
+          engineRef.current?.setPaused(next);
+          return next;
+        });
+        return;
+      }
+
+      if (snap.phase === 'boon_select') {
+        if (e.key === '1') engineRef.current?.chooseBoon(0);
+        if (e.key === '2') engineRef.current?.chooseBoon(1);
+        if (e.key === '3') engineRef.current?.chooseBoon(2);
+      } else if (snap.phase === 'ascension') {
+        if (e.key === '1') engineRef.current?.chooseAscension(0);
+        if (e.key === '2') engineRef.current?.chooseAscension(1);
+        if (e.key === '3') engineRef.current?.chooseAscension(2);
+        if (e.key === '4') engineRef.current?.chooseAscension(3);
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [snap.phase]);
+
+  const handleOpenSequenceTree = () => {
+    if (snap.phase === 'playing') {
+      engineRef.current?.setPaused(true);
+      setShowSequenceTree(true);
+    }
+  };
+
+  const handleCloseSequenceTree = () => {
+    setShowSequenceTree(false);
+    if (snap.phase === 'paused') {
+      engineRef.current?.setPaused(false);
+    }
+  };
 
   const handleBuyUpgrade = (id: MetaUpgradeDef['id']) => {
     const def = META_UPGRADES.find((u) => u.id === id);
@@ -161,8 +214,13 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
     });
   };
 
+  const handleCloseShop = () => {
+    engineRef.current?.closeShop();
+  };
+
   const showTouchOverlay =
     snap.phase === 'playing' &&
+    !showSequenceTree &&
     (controlMode === 'touch' || (controlMode === 'auto' && isTouchDevice));
 
   return (
@@ -180,6 +238,9 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
           showTouchOverlay={showTouchOverlay}
           onToggleMute={() => setMuted(sound.toggleMute())}
           onToggleControlMode={handleToggleControlMode}
+          onToggleAutoAttack={() => engineRef.current?.toggleAutoAttack()}
+          onOpenSequenceTree={handleOpenSequenceTree}
+          onSelectDoor={(doorId) => engineRef.current?.enterDoorById(doorId)}
           onPause={() => engineRef.current?.setPaused(true)}
         />
       )}
@@ -194,17 +255,27 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
           onDash={() => engineRef.current?.triggerDash()}
           onCast={() => engineRef.current?.triggerCast()}
           onUltimate={() => engineRef.current?.triggerUltimate()}
+          onToggleAutoAttack={() => engineRef.current?.toggleAutoAttack()}
         />
       )}
 
       {snap.phase === 'sanctuary' && (
         <SanctuaryOverlay
           meta={meta}
+          selectedPathway={selectedPathway}
           selectedWeapon={selectedWeapon}
+          onSelectPathway={setSelectedPathway}
           onSelectWeapon={setSelectedWeapon}
-          onStartRun={() => engineRef.current?.startNewRun(selectedWeapon)}
+          onStartRun={() => engineRef.current?.startNewRun(selectedWeapon, selectedPathway)}
           onBuyUpgrade={handleBuyUpgrade}
           onOpenCodex={onOpenCodex}
+        />
+      )}
+
+      {snap.phase === 'ascension' && (
+        <AscensionModal
+          snap={snap}
+          onChoose={(idx) => engineRef.current?.chooseAscension(idx)}
         />
       )}
 
@@ -219,18 +290,23 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
         <ShopModal
           snap={snap}
           onBuy={(id) => engineRef.current?.buyShopItem(id)}
-          onClose={() => engineRef.current?.closeShop()}
+          onClose={handleCloseShop}
         />
       )}
 
-      {(snap.phase === 'paused' || snap.phase === 'victory' || snap.phase === 'defeat') && (
-        <PauseOrEndModal
-          snap={snap}
-          onResume={() => engineRef.current?.setPaused(false)}
-          onRestart={() => engineRef.current?.startNewRun(selectedWeapon)}
-          onReturnSanctuary={() => engineRef.current?.returnToSanctuary()}
-        />
+      {showSequenceTree && (
+        <SequenceTreeModal snap={snap} onClose={handleCloseSequenceTree} />
       )}
+
+      {(snap.phase === 'paused' || snap.phase === 'victory' || snap.phase === 'defeat') &&
+        !showSequenceTree && (
+          <PauseOrEndModal
+            snap={snap}
+            onResume={() => engineRef.current?.setPaused(false)}
+            onRestart={() => engineRef.current?.startNewRun(selectedWeapon, selectedPathway)}
+            onReturnSanctuary={() => engineRef.current?.returnToSanctuary()}
+          />
+        )}
     </div>
   );
 };
