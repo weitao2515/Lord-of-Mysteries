@@ -1,3 +1,4 @@
+import { ArtKey, gameAssets } from './assets';
 import { sound } from './audio';
 import { getPathwayDef, getSequenceNode } from './pathways';
 import {
@@ -360,6 +361,7 @@ export class RaidEngine {
     this.digestion = profile.digestion;
     this.actingCount = profile.actingCount;
 
+    gameAssets.preloadAll();
     this.initPlayerStats();
     this.buildZoneMap();
     this.attachEvents();
@@ -471,11 +473,14 @@ export class RaidEngine {
       { x: 960, y: 1360, w: 32, h: 200 },
     ];
 
-    // Atmospheric Victorian gaslamps
+    // Atmospheric Victorian gaslamps (including spawn street corner & plaza)
     this.lamps = [
-      { x: 340, y: 1400 },
+      { x: 245, y: 1385 },
+      { x: 515, y: 1475 },
+      { x: 380, y: 1120 },
       { x: 760, y: 720 },
-      { x: 1140, y: 820 },
+      { x: 1030, y: 820 },
+      { x: 1290, y: 820 },
       { x: 1580, y: 1320 },
       { x: 1620, y: 640 },
       { x: 2120, y: 460 },
@@ -2130,11 +2135,11 @@ export class RaidEngine {
     const isNarrowPhone = viewW < 520;
     const isShortLandscape = viewH < 480;
     if (isNarrowPhone) {
-      this.camZoom = clamp(viewW / 620, 0.54, 0.78);
+      this.camZoom = clamp(viewW / 540, 0.64, 0.86);
     } else if (isShortLandscape) {
-      this.camZoom = clamp(viewH / 520, 0.62, 0.92);
+      this.camZoom = clamp(viewH / 500, 0.66, 0.96);
     } else {
-      this.camZoom = clamp(Math.min(viewW / 1080, viewH / 700), 0.72, 1.18);
+      this.camZoom = clamp(Math.min(viewW / 1040, viewH / 680), 0.78, 1.22);
     }
     const tx = this.player.x + Math.cos(this.player.aimAngle) * (isNarrowPhone ? 24 : 42);
     const ty = this.player.y + Math.sin(this.player.aimAngle) * (isNarrowPhone ? 18 : 32);
@@ -2177,8 +2182,50 @@ export class RaidEngine {
   }
 
   // =========================================================================
-  // RENDERING (Open Victorian Map + Spirit Vision + Pendulum + Minimap!)
+  // RENDERING (2.5D Victorian Cobblestone Map + Hand-Painted Sprites + Minimap)
   // =========================================================================
+
+  private getFloorArtKey(): ArtKey {
+    switch (this.zone.theme) {
+      case 'tingen':
+        return 'floor_tingen';
+      case 'backlund':
+        return 'floor_backlund';
+      case 'spirit':
+        return 'floor_spirit';
+      case 'astral':
+      default:
+        return 'floor_cathedral';
+    }
+  }
+
+  private getEnemyArtKey(e: RaidEnemy): ArtKey {
+    if (e.isBoss) return 'enemy_boss_amon';
+    if (e.kind === 'hound') return 'enemy_hound';
+    if (e.kind === 'knight' || e.kind === 'elite_keeper') return 'enemy_knight';
+    if (e.invisible || e.kind === 'hidden_wraith') return 'enemy_wraith';
+    return 'enemy_cultist';
+  }
+
+  private drawGroundedSprite(
+    ctx: CanvasRenderingContext2D,
+    img: HTMLImageElement,
+    x: number,
+    footY: number,
+    targetHeight: number,
+    flipX = false,
+    tiltRad = 0
+  ) {
+    const aspect = img.naturalWidth / Math.max(1, img.naturalHeight);
+    const drawH = targetHeight;
+    const drawW = drawH * aspect;
+    ctx.save();
+    ctx.translate(x, footY);
+    if (tiltRad !== 0) ctx.rotate(tiltRad);
+    if (flipX) ctx.scale(-1, 1);
+    ctx.drawImage(img, -drawW / 2, -drawH, drawW, drawH);
+    ctx.restore();
+  }
 
   private render() {
     const canvas = this.canvas;
@@ -2199,8 +2246,8 @@ export class RaidEngine {
     ctx.save();
     ctx.scale(dpr, dpr);
 
-    // Base backdrop
-    ctx.fillStyle = this.spiritVisionOn ? '#0c1c22' : '#12141b';
+    // Base outer void backdrop
+    ctx.fillStyle = this.spiritVisionOn ? '#0a181e' : '#111218';
     ctx.fillRect(0, 0, cssW, cssH);
 
     const sx = (Math.random() - 0.5) * this.shakeAmp * 2;
@@ -2210,14 +2257,17 @@ export class RaidEngine {
     ctx.scale(this.camZoom, this.camZoom);
     ctx.translate(-this.camX, -this.camY);
 
+    // 1. Ground Terrain, Architectural Courtyards & Gaslight Pools
     this.drawMapTerrain(ctx);
     this.drawExtractionGates(ctx);
-    this.drawContainers(ctx);
-    this.drawWalls(ctx);
+    this.drawGroundIndicators(ctx);
     this.drawHazardsAndDecoys(ctx);
-    this.drawMarionettes(ctx);
-    this.drawEnemies(ctx);
-    this.drawPlayer(ctx);
+
+    // 2. 2.5D Y-Sorted World Layer (Walls, Fountain, Gaslamps, Chests/Altars, Marionettes, Enemies, Gentleman)
+    this.drawYSortedWorld(ctx);
+
+    // 3. Foreground FX (Gaslight atmospheric flares, Pendulum, Slashes, Bullets, Particles, Floating Text)
+    this.drawGaslampFlares(ctx);
     this.drawPendulumGuides(ctx);
     this.drawSlashes(ctx);
     this.drawProjectiles(ctx);
@@ -2226,124 +2276,231 @@ export class RaidEngine {
 
     ctx.restore();
 
-    // Fog of War / Spirit Vision / Crimson Moon Vignette (softened for mobile visibility)
+    // Softened Atmospheric Vignette (Victorian fog / Spirit Vision / Crimson Moon)
     const vGrad = ctx.createRadialGradient(
       cssW / 2,
       cssH / 2,
-      Math.min(cssW, cssH) * (this.spiritVisionOn ? 0.42 : 0.32),
+      Math.min(cssW, cssH) * (this.spiritVisionOn ? 0.44 : 0.36),
       cssW / 2,
       cssH / 2,
-      Math.max(cssW, cssH) * 0.78
+      Math.max(cssW, cssH) * 0.8
     );
     vGrad.addColorStop(0, 'rgba(0,0,0,0)');
     if (this.spiritVisionOn) {
-      vGrad.addColorStop(1, 'rgba(18, 68, 72, 0.42)');
+      vGrad.addColorStop(1, 'rgba(14, 58, 66, 0.38)');
     } else if (this.player.madness > 45 || this.erosionLevel >= 2) {
-      vGrad.addColorStop(1, 'rgba(130, 20, 32, 0.48)');
+      vGrad.addColorStop(1, 'rgba(128, 18, 30, 0.44)');
     } else {
-      vGrad.addColorStop(1, 'rgba(6, 7, 11, 0.46)');
+      vGrad.addColorStop(1, 'rgba(6, 7, 11, 0.38)');
     }
     ctx.fillStyle = vGrad;
     ctx.fillRect(0, 0, cssW, cssH);
 
-    // Draw Corner Tactical Minimap!
+    // Corner Tactical Minimap
     this.drawMinimap(ctx, cssW, cssH);
 
     ctx.restore();
   }
 
   private drawMapTerrain(ctx: CanvasRenderingContext2D) {
-    const theme = this.zone.theme;
-    const base =
-      this.spiritVisionOn
-        ? '#14262d'
-        : theme === 'tingen'
-          ? '#1e212a'
-          : theme === 'backlund'
-            ? '#24181e'
-            : theme === 'spirit'
-              ? '#1a252e'
-              : '#26181c';
-    const grid = this.spiritVisionOn ? '#22404a' : '#2b2e3a';
+    const floorPattern = gameAssets.getPattern(ctx, this.getFloorArtKey());
+    if (floorPattern) {
+      ctx.fillStyle = floorPattern;
+      ctx.fillRect(BORDER, BORDER, MAP_W - BORDER * 2, MAP_H - BORDER * 2);
+      if (this.spiritVisionOn) {
+        ctx.fillStyle = 'rgba(16, 64, 72, 0.36)';
+        ctx.fillRect(BORDER, BORDER, MAP_W - BORDER * 2, MAP_H - BORDER * 2);
+      }
+    } else {
+      const theme = this.zone.theme;
+      const base =
+        this.spiritVisionOn
+          ? '#14262d'
+          : theme === 'tingen'
+            ? '#1e212a'
+            : theme === 'backlund'
+              ? '#24181e'
+              : theme === 'spirit'
+                ? '#1a252e'
+                : '#26181c';
+      ctx.fillStyle = base;
+      ctx.fillRect(BORDER, BORDER, MAP_W - BORDER * 2, MAP_H - BORDER * 2);
+    }
 
-    ctx.fillStyle = base;
-    ctx.fillRect(BORDER, BORDER, MAP_W - BORDER * 2, MAP_H - BORDER * 2);
-
-    ctx.strokeStyle = grid;
+    // Subtle Victorian stone courtyard flagstones & decorative avenues
+    ctx.save();
+    ctx.strokeStyle = this.spiritVisionOn ? 'rgba(115, 179, 165, 0.22)' : 'rgba(200, 162, 88, 0.16)';
+    ctx.lineWidth = 3;
+    // Central Plaza octagonal gothic paving ring around the fountain at (1140, 860)
+    ctx.beginPath();
+    ctx.arc(1140, 860, 148, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = this.spiritVisionOn ? 'rgba(28, 72, 80, 0.18)' : 'rgba(38, 32, 26, 0.26)';
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(1140, 860, 112, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(230, 200, 130, 0.22)';
     ctx.lineWidth = 1.5;
-    for (let x = BORDER; x <= MAP_W - BORDER; x += 80) {
-      ctx.beginPath();
-      ctx.moveTo(x, BORDER);
-      ctx.lineTo(x, MAP_H - BORDER);
-      ctx.stroke();
-    }
-    for (let y = BORDER; y <= MAP_H - BORDER; y += 80) {
-      ctx.beginPath();
-      ctx.moveTo(BORDER, y);
-      ctx.lineTo(MAP_W - BORDER, y);
-      ctx.stroke();
-    }
+    ctx.stroke();
 
-    // Gaslamp amber pools
+    // Spawn courtyard antique stone emblem ring around Blackthorn Security (340, 1460)
+    ctx.beginPath();
+    ctx.arc(340, 1460, 92, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(200, 162, 88, 0.26)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([12, 8]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Boss Sanctum crimson-gold ritual circle (2120, 470)
+    ctx.beginPath();
+    ctx.arc(2120, 470, 175, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(92, 16, 26, 0.18)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(224, 70, 82, 0.34)';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+
+    // Warm Victorian gaslamp light pools cast across wet cobblestones
     for (const lp of this.lamps) {
-      const fl = 0.9 + Math.sin(this.time * 6 + lp.x) * 0.1;
-      const g = ctx.createRadialGradient(lp.x, lp.y, 12, lp.x, lp.y, 240 * fl);
-      g.addColorStop(0, this.spiritVisionOn ? 'rgba(115,179,165,0.26)' : 'rgba(224,138,60,0.26)');
+      const fl = 0.92 + Math.sin(this.time * 5.5 + lp.x) * 0.08;
+      const g = ctx.createRadialGradient(lp.x, lp.y, 14, lp.x, lp.y, 265 * fl);
+      g.addColorStop(
+        0,
+        this.spiritVisionOn ? 'rgba(115, 205, 195, 0.28)' : 'rgba(244, 176, 86, 0.30)'
+      );
+      g.addColorStop(
+        0.55,
+        this.spiritVisionOn ? 'rgba(58, 128, 126, 0.12)' : 'rgba(212, 124, 48, 0.11)'
+      );
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(lp.x, lp.y, 240 * fl, 0, Math.PI * 2);
+      ctx.arc(lp.x, lp.y, 265 * fl, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Landmark ground inscriptions
-    ctx.fillStyle = 'rgba(230,200,130,0.22)';
-    ctx.font = 'bold 16px serif';
+    // Landmark brass-etched street plaques
+    ctx.save();
+    ctx.font = 'bold 15px "Noto Serif SC", Georgia, serif';
     ctx.textAlign = 'center';
     for (const lm of this.zone.landmarks) {
+      ctx.fillStyle = 'rgba(8, 9, 14, 0.55)';
+      ctx.fillText(lm.name, lm.x + 1, lm.y + 1);
+      ctx.fillStyle = 'rgba(236, 212, 152, 0.58)';
       ctx.fillText(lm.name, lm.x, lm.y);
     }
+    ctx.restore();
 
-    // Outer boundary wall
+    // Outer Medieval Stone Fortress Perimeter Frame
+    const wallPat = gameAssets.getPattern(ctx, 'wall_gothic');
+    ctx.save();
+    ctx.fillStyle = wallPat || '#201e24';
+    ctx.fillRect(0, 0, MAP_W, BORDER);
+    ctx.fillRect(0, MAP_H - BORDER, MAP_W, BORDER);
+    ctx.fillRect(0, BORDER, BORDER, MAP_H - BORDER * 2);
+    ctx.fillRect(MAP_W - BORDER, BORDER, BORDER, MAP_H - BORDER * 2);
+
     ctx.strokeStyle = '#c8a258';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3.5;
     ctx.strokeRect(BORDER, BORDER, MAP_W - BORDER * 2, MAP_H - BORDER * 2);
+    ctx.strokeStyle = 'rgba(230, 200, 130, 0.25)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(BORDER + 6, BORDER + 6, MAP_W - (BORDER + 6) * 2, MAP_H - (BORDER + 6) * 2);
+    ctx.restore();
   }
 
-  private drawWalls(ctx: CanvasRenderingContext2D) {
+  private drawSingleWall(ctx: CanvasRenderingContext2D, w: WallRect) {
     const canPhase = this.hasPathwayInLineage('door', 9);
-    for (const w of this.walls) {
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.fillRect(w.x + 6, w.y + 8, w.w, w.h);
+    const roofLift = w.thin ? 10 : 16;
+    const isThinSpecial = Boolean(w.thin);
 
-      ctx.fillStyle = w.thin && canPhase ? '#23363b' : '#26252b';
-      ctx.fillRect(w.x, w.y, w.w, w.h);
+    // 1. Deep architectural cast shadow onto cobblestones
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
+    ctx.fillRect(w.x + 8, w.y + 10, w.w + 4, w.h + 6);
 
-      ctx.strokeStyle = w.thin && canPhase ? '#73b3a5' : '#6c5a3b';
-      ctx.lineWidth = w.thin && canPhase ? 2 : 1.5;
-      ctx.strokeRect(w.x, w.y, w.w, w.h);
-    }
+    // 2. Front vertical gothic masonry facade (visible lower elevation)
+    const wallPat = gameAssets.getPattern(ctx, isThinSpecial ? 'wall_thin' : 'wall_gothic');
+    ctx.save();
+    ctx.fillStyle = wallPat || (isThinSpecial && canPhase ? '#23363b' : '#2a282e');
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+    // Darken lower masonry face slightly to separate it from the raised roof cap
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.28)';
+    ctx.fillRect(w.x, w.y, w.w, w.h);
+
+    // 3. Elevated 2.5D roof parapet / stone cornice cap
+    ctx.fillStyle = wallPat || (isThinSpecial && canPhase ? '#2d4950' : '#35323a');
+    ctx.fillRect(w.x, w.y - roofLift, w.w, w.h);
+    // Subtle top cornice sheen
+    ctx.fillStyle = isThinSpecial && canPhase ? 'rgba(115, 179, 165, 0.22)' : 'rgba(230, 204, 154, 0.10)';
+    ctx.fillRect(w.x + 2, w.y - roofLift + 2, Math.max(0, w.w - 4), 4);
+
+    // 4. Carved stone border & tarnished brass/teal trim
+    ctx.strokeStyle = isThinSpecial && canPhase ? '#73b3a5' : isThinSpecial ? '#8b7a58' : '#7b6849';
+    ctx.lineWidth = isThinSpecial && canPhase ? 2.2 : 1.8;
+    ctx.strokeRect(w.x, w.y - roofLift, w.w, w.h);
+
+    // Base plinth line separating facade from street
+    ctx.strokeStyle = 'rgba(10, 10, 14, 0.85)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(w.x, w.y + w.h);
+    ctx.lineTo(w.x + w.w, w.y + w.h);
+    ctx.stroke();
+    ctx.restore();
   }
 
   private drawExtractionGates(ctx: CanvasRenderingContext2D) {
     for (const g of this.gates) {
       const isExtracting = this.activeGateId === g.id;
-      const grad = ctx.createRadialGradient(g.x, g.y, 10, g.x, g.y, g.r * 1.45);
-      grad.addColorStop(0, 'rgba(110, 196, 168, 0.35)');
+      // Ethereal ground glow
+      const grad = ctx.createRadialGradient(g.x, g.y, 8, g.x, g.y, g.r * 1.55);
+      grad.addColorStop(0, 'rgba(110, 212, 184, 0.42)');
+      grad.addColorStop(0.55, 'rgba(64, 154, 140, 0.18)');
       grad.addColorStop(1, 'rgba(110, 196, 168, 0)');
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.arc(g.x, g.y, g.r * 1.45, 0, Math.PI * 2);
+      ctx.arc(g.x, g.y, g.r * 1.55, 0, Math.PI * 2);
       ctx.fill();
 
+      // Rotating antique-gold & emerald Hermetic ritual circle
       ctx.save();
       ctx.translate(g.x, g.y);
+      ctx.rotate(this.time * 0.55);
       ctx.strokeStyle = '#6ec4a8';
-      ctx.lineWidth = isExtracting ? 4 : 2.5;
-      ctx.setLineDash([10, 6]);
-      ctx.rotate(this.time * 0.7);
+      ctx.lineWidth = isExtracting ? 3.5 : 2.2;
+      ctx.setLineDash([12, 6]);
       ctx.beginPath();
       ctx.arc(0, 0, g.r, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.strokeStyle = 'rgba(230, 200, 130, 0.55)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(0, 0, g.r * 0.74, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+
+      // Gothic carved stone archway pillars flanking the rift
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      ctx.fillStyle = '#25232b';
+      ctx.strokeStyle = '#c8a258';
+      ctx.lineWidth = 2;
+      // Left & right carved stone columns
+      ctx.fillRect(-44, -64, 14, 62);
+      ctx.strokeRect(-44, -64, 14, 62);
+      ctx.fillRect(30, -64, 14, 62);
+      ctx.strokeRect(30, -64, 14, 62);
+      // Pointed gothic iron arch header
+      ctx.beginPath();
+      ctx.moveTo(-46, -62);
+      ctx.quadraticCurveTo(-22, -96, 0, -104);
+      ctx.quadraticCurveTo(22, -96, 46, -62);
+      ctx.strokeStyle = '#e6c882';
+      ctx.lineWidth = 4;
       ctx.stroke();
       ctx.restore();
 
@@ -2351,53 +2508,208 @@ export class RaidEngine {
         ctx.strokeStyle = '#f2c96b';
         ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.arc(g.x, g.y, g.r - 10, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.extractingProgress);
+        ctx.arc(g.x, g.y, g.r - 8, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.extractingProgress);
         ctx.stroke();
       }
 
-      ctx.fillStyle = '#9be0d0';
-      ctx.font = 'bold 13px serif';
+      ctx.save();
+      ctx.font = 'bold 13px "Noto Serif SC", serif';
       ctx.textAlign = 'center';
-      ctx.fillText(g.name, g.x, g.y - g.r - 10);
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillText(g.name, g.x + 1, g.y - g.r - 45);
+      ctx.fillStyle = '#9be0d0';
+      ctx.fillText(g.name, g.x, g.y - g.r - 46);
+      ctx.restore();
     }
   }
 
-  private drawContainers(ctx: CanvasRenderingContext2D) {
+  private drawGroundIndicators(ctx: CanvasRenderingContext2D) {
+    // Draw patrolling enemy vision cones flat on the cobblestone floor underneath entities
+    for (const e of this.enemies) {
+      if (e.alertState === 'patrol' && !e.isBoss) {
+        ctx.save();
+        ctx.translate(e.x, e.y);
+        ctx.rotate(e.facing);
+        ctx.fillStyle = this.spiritVisionOn
+          ? 'rgba(230, 152, 68, 0.22)'
+          : 'rgba(230, 146, 64, 0.11)';
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, e.sightRange * 0.72, -e.sightCone, e.sightCone);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // Golden Spirit Body Threads linking gentleman to marionettes
+    const p = this.player;
+    for (const m of this.marionettes) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(242, 201, 107, 0.58)';
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y - 26);
+      ctx.lineTo(m.x, m.y - 24);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  private drawYSortedWorld(ctx: CanvasRenderingContext2D) {
+    type DrawItem = { sortY: number; draw: () => void };
+    const queue: DrawItem[] = [];
+
+    // Walls (sorted by bottom edge y + h)
+    for (const w of this.walls) {
+      queue.push({ sortY: w.y + w.h, draw: () => this.drawSingleWall(ctx, w) });
+    }
+
+    // Central Gothic Plaza Fountain Landmark
+    queue.push({
+      sortY: 860 + 26,
+      draw: () => this.drawPlazaFountain(ctx, 1140, 860),
+    });
+
+    // Victorian Cast-Iron Gaslamps
+    for (const lp of this.lamps) {
+      queue.push({
+        sortY: lp.y + 4,
+        draw: () => this.drawSingleGaslamp(ctx, lp.x, lp.y),
+      });
+    }
+
+    // Loot Containers (Mahogany Alchemy Chests & Carved Stone Altars)
     for (const c of this.containers) {
       if (c.hidden && !this.spiritVisionOn) continue;
-      ctx.save();
-      ctx.translate(c.x, c.y);
+      queue.push({
+        sortY: c.y + 8,
+        draw: () => this.drawSingleContainer(ctx, c),
+      });
+    }
 
-      if (!c.opened) {
-        const pulse = 0.7 + Math.sin(this.time * 4 + c.id) * 0.3;
-        ctx.strokeStyle = c.hidden ? `rgba(115,179,165,${pulse})` : `rgba(242,201,107,${pulse * 0.7})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(0, 0, 24, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+    // Marionettes
+    for (const m of this.marionettes) {
+      queue.push({
+        sortY: m.y + 12,
+        draw: () => this.drawSingleMarionette(ctx, m),
+      });
+    }
 
+    // Enemies & Bosses
+    for (const e of this.enemies) {
+      queue.push({
+        sortY: e.y + e.r * 0.7,
+        draw: () => this.drawSingleEnemy(ctx, e),
+      });
+    }
+
+    // Protagonist: European Victorian Gentleman
+    queue.push({
+      sortY: this.player.y + 14,
+      draw: () => this.drawPlayer(ctx),
+    });
+
+    queue.sort((a, b) => a.sortY - b.sortY);
+    for (const item of queue) {
+      item.draw();
+    }
+  }
+
+  private drawPlazaFountain(ctx: CanvasRenderingContext2D, x: number, y: number) {
+    const img = gameAssets.getImage('prop_fountain');
+    // Ground shadow
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 18, 72, 34, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (img) {
+      this.drawGroundedSprite(ctx, img, x, y + 44, 152, false, 0);
+    }
+    ctx.restore();
+  }
+
+  private drawSingleGaslamp(ctx: CanvasRenderingContext2D, x: number, y: number) {
+    const img = gameAssets.getImage('prop_gaslamp');
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(x, y + 4, 16, 7, 0, 0, Math.PI * 2);
+    ctx.fill();
+    if (img) {
+      this.drawGroundedSprite(ctx, img, x, y + 6, 114, false, 0);
+    } else {
+      ctx.fillStyle = '#2d2b30';
+      ctx.fillRect(x - 3, y - 54, 6, 56);
+      ctx.fillStyle = '#f2c96b';
+      ctx.beginPath();
+      ctx.arc(x, y - 58, 7, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  private drawGaslampFlares(ctx: CanvasRenderingContext2D) {
+    for (const lp of this.lamps) {
+      const fl = 0.88 + Math.sin(this.time * 7 + lp.y) * 0.12;
+      const ly = lp.y - 84;
+      const g = ctx.createRadialGradient(lp.x, ly, 2, lp.x, ly, 36 * fl);
+      g.addColorStop(0, 'rgba(255, 232, 168, 0.65)');
+      g.addColorStop(0.45, 'rgba(242, 168, 68, 0.24)');
+      g.addColorStop(1, 'rgba(242, 168, 68, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(lp.x, ly, 36 * fl, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  private drawSingleContainer(ctx: CanvasRenderingContext2D, c: LootContainer) {
+    ctx.save();
+    ctx.translate(c.x, c.y);
+
+    // Elliptical ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 26, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (!c.opened) {
+      const pulse = 0.65 + Math.sin(this.time * 4 + c.id) * 0.35;
+      ctx.strokeStyle = c.hidden ? `rgba(115, 210, 196, ${pulse})` : `rgba(242, 201, 107, ${pulse * 0.8})`;
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 8, 30, 15, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    const key: ArtKey =
+      c.kind === 'altar' ? 'prop_altar' : c.opened ? 'prop_chest_open' : 'prop_chest';
+    const img = gameAssets.getImage(key);
+    if (img) {
+      if (c.opened && c.kind === 'altar') ctx.globalAlpha = 0.58;
+      const h = c.kind === 'altar' ? 68 : 54;
+      this.drawGroundedSprite(ctx, img, 0, 18, h, false, 0);
+      ctx.globalAlpha = 1;
+    } else {
       ctx.fillStyle = c.opened ? '#1c1d22' : c.hidden ? '#1c3b3d' : '#3a2c1c';
       ctx.strokeStyle = c.opened ? '#4a4a52' : c.hidden ? '#73b3a5' : '#e6c882';
       ctx.lineWidth = 2;
       ctx.fillRect(-15, -12, 30, 24);
       ctx.strokeRect(-15, -12, 30, 24);
-
-      if (!c.opened) {
-        ctx.fillStyle = c.hidden ? '#9be0d0' : '#f2c96b';
-        ctx.fillRect(-4, -3, 8, 6);
-      }
-
-      if (this.lootTargetId === c.id && this.lootProgress > 0) {
-        ctx.strokeStyle = '#f2c96b';
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.arc(0, 0, 28, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.lootProgress);
-        ctx.stroke();
-      }
-
-      ctx.restore();
     }
+
+    if (this.lootTargetId === c.id && this.lootProgress > 0) {
+      ctx.strokeStyle = '#f2c96b';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, -10, 32, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * this.lootProgress);
+      ctx.stroke();
+    }
+
+    ctx.restore();
   }
 
   private drawHazardsAndDecoys(ctx: CanvasRenderingContext2D) {
@@ -2439,121 +2751,124 @@ export class RaidEngine {
     }
   }
 
-  private drawMarionettes(ctx: CanvasRenderingContext2D) {
-    const p = this.player;
-    for (const m of this.marionettes) {
-      // Visible golden spirit thread linking Klein to Marionette!
-      ctx.save();
-      ctx.strokeStyle = 'rgba(230,200,130,0.45)';
-      ctx.lineWidth = 1.4;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.moveTo(p.x, p.y - 8);
-      ctx.lineTo(m.x, m.y - 8);
-      ctx.stroke();
-      ctx.restore();
+  private drawSingleMarionette(ctx: CanvasRenderingContext2D, m: MarionetteAlly) {
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 18, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
 
-      ctx.save();
-      ctx.translate(m.x, m.y);
+    // Golden marionette ring
+    ctx.strokeStyle = '#f2c96b';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 10, 22, 10, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const img = gameAssets.getImage('enemy_cultist');
+    if (img) {
+      ctx.globalAlpha = 0.88;
+      this.drawGroundedSprite(ctx, img, 0, 14, 62, m.vx < -5, 0);
+      ctx.globalAlpha = 1;
+    } else {
       ctx.fillStyle = '#252936';
-      ctx.strokeStyle = '#f2c96b';
-      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(0, 0, m.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.fillStyle = '#f2c96b';
-      ctx.font = '10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('秘偶', 0, -m.r - 6);
-      ctx.restore();
     }
+
+    ctx.fillStyle = '#f2c96b';
+    ctx.font = 'bold 11px "Noto Serif SC", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('秘偶', 0, -52);
+    ctx.restore();
   }
 
-  private drawEnemies(ctx: CanvasRenderingContext2D) {
-    for (const e of this.enemies) {
-      const hiddenAlpha = e.invisible && !this.spiritVisionOn ? 0.16 : 1;
-      ctx.save();
-      ctx.translate(e.x, e.y);
+  private drawSingleEnemy(ctx: CanvasRenderingContext2D, e: RaidEnemy) {
+    const hiddenAlpha = e.invisible && !this.spiritVisionOn ? 0.16 : 1;
+    ctx.save();
+    ctx.translate(e.x, e.y);
 
-      // Vision cone for patrolling enemies (clearer in Spirit Vision!)
-      if (e.alertState === 'patrol' && !e.isBoss) {
-        ctx.save();
-        ctx.rotate(e.facing);
-        ctx.fillStyle = this.spiritVisionOn
-          ? 'rgba(224, 138, 60, 0.18)'
-          : 'rgba(224, 138, 60, 0.08)';
+    // Elliptical ground shadow
+    const shadowR = e.isBoss ? 36 : e.isElite ? 24 : 18;
+    ctx.fillStyle = `rgba(0, 0, 0, ${0.46 * hiddenAlpha})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 12, shadowR, shadowR * 0.44, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Spirit Vision Aura: Golden halo indicates enemy carries a Rare Main Material!
+    if (this.spiritVisionOn && e.carryItemId) {
+      ctx.strokeStyle = '#f2c96b';
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.ellipse(0, 11, shadowR + 9 + Math.sin(this.time * 6) * 2, (shadowR + 9) * 0.46, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Auto-aim target reticle ring
+    if (this.autoTargetId === e.id) {
+      ctx.strokeStyle = '#f2c96b';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      ctx.ellipse(0, 11, shadowR + 6, (shadowR + 6) * 0.46, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    ctx.globalAlpha = hiddenAlpha;
+
+    const artKey = this.getEnemyArtKey(e);
+    const img = gameAssets.getImage(artKey);
+    const speed = Math.hypot(e.vx, e.vy);
+    const bob = speed > 10 ? Math.abs(Math.sin(this.time * 10 + e.id)) * 4.5 : Math.sin(this.time * 3 + e.id) * 1.6;
+    const tilt = speed > 10 ? Math.sin(this.time * 10 + e.id) * 0.04 : 0;
+    const facingLeft = Math.cos(e.facing) < 0;
+    // Note: enemy_hound faces left by default; other sprites face slightly right/front
+    const flipX = e.kind === 'hound' ? !facingLeft : facingLeft;
+    const targetH = e.isBoss ? 124 : e.isElite ? 84 : e.kind === 'hound' ? 62 : e.kind === 'knight' ? 82 : 70;
+
+    if (img) {
+      this.drawGroundedSprite(ctx, img, 0, 16 - bob, targetH, flipX, tilt);
+      if (e.hitFlash > 0) {
+        ctx.fillStyle = 'rgba(255, 240, 220, 0.55)';
         ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.arc(0, 0, e.sightRange * 0.72, -e.sightCone, e.sightCone);
-        ctx.closePath();
+        ctx.ellipse(0, -targetH * 0.4, shadowR * 0.9, targetH * 0.42, 0, 0, Math.PI * 2);
         ctx.fill();
-        ctx.restore();
       }
-
-      // Spirit Vision Aura: Golden halo indicates enemy carries a Rare Main Material!
-      if (this.spiritVisionOn && e.carryItemId) {
-        ctx.strokeStyle = '#f2c96b';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(0, 0, e.r + 10 + Math.sin(this.time * 6) * 2, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      if (this.autoTargetId === e.id) {
-        ctx.strokeStyle = '#f2c96b';
-        ctx.lineWidth = 2;
-        ctx.strokeRect(-e.r - 7, -e.r - 7, (e.r + 7) * 2, (e.r + 7) * 2);
-      }
-
-      ctx.globalAlpha = hiddenAlpha;
-
-      // Body
-      ctx.fillStyle =
-        e.hitFlash > 0
-          ? '#ffffff'
-          : e.isBoss
-            ? '#3b1018'
-            : e.isElite
-              ? '#4b2a1e'
-              : e.invisible
-                ? '#73b3a5'
-                : '#4d1a22';
-      ctx.strokeStyle = e.isBoss ? '#f2c96b' : e.carryItemId ? '#e6c882' : '#e04652';
+    } else {
+      ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.isBoss ? '#3b1018' : '#4d1a22';
+      ctx.strokeStyle = e.isBoss ? '#f2c96b' : '#e04652';
       ctx.lineWidth = e.isBoss ? 3 : 1.8;
       ctx.beginPath();
       ctx.arc(0, 0, e.r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-
-      // Eyes
-      ctx.fillStyle = e.alertState === 'alert' ? '#ff5260' : '#f2c96b';
-      ctx.beginPath();
-      ctx.arc(-e.r * 0.28, -3, e.isBoss ? 4.5 : 2.6, 0, Math.PI * 2);
-      ctx.arc(e.r * 0.28, -3, e.isBoss ? 4.5 : 2.6, 0, Math.PI * 2);
-      ctx.fill();
-
-      // Amon's monocle!
-      if (e.kind === 'boss_amon') {
-        ctx.strokeStyle = '#f2c96b';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.arc(10, -4, 7, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-
-      // HP bar
-      if (!e.isBoss && e.hp < e.maxHp) {
-        const bw = e.r * 2.1;
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = 'rgba(0,0,0,0.65)';
-        ctx.fillRect(-bw / 2, -e.r - 12, bw, 4.5);
-        ctx.fillStyle = '#e04652';
-        ctx.fillRect(-bw / 2, -e.r - 12, bw * clamp(e.hp / e.maxHp, 0, 1), 4.5);
-      }
-
-      ctx.restore();
     }
+
+    // Alert exclamation mark above alerted enemy
+    if (e.alertState === 'alert' && !e.isBoss && e.hp === e.maxHp) {
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = '#ff6b78';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('!', 0, -targetH + 6);
+    }
+
+    // HP bar above sprite
+    if (!e.isBoss && e.hp < e.maxHp) {
+      const bw = Math.max(42, e.r * 2.2);
+      const barY = -targetH + 10;
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+      ctx.fillRect(-bw / 2 - 1, barY - 1, bw + 2, 7);
+      ctx.fillStyle = '#e04652';
+      ctx.fillRect(-bw / 2, barY, bw * clamp(e.hp / e.maxHp, 0, 1), 5);
+    }
+
+    ctx.restore();
   }
 
   private drawPlayer(ctx: CanvasRenderingContext2D) {
@@ -2561,38 +2876,66 @@ export class RaidEngine {
     const pw = getPathwayDef(this.profile.pathwayId);
     ctx.save();
 
-    if (p.scarfTrail.length > 2) {
-      ctx.strokeStyle = p.stealthTimer > 0 ? 'rgba(217,91,102,0.3)' : 'rgba(184,41,54,0.75)';
-      ctx.lineWidth = 7;
+    // Subtle crimson silk cravat / dash trail when sprinting or dashing
+    if (p.scarfTrail.length > 2 && (p.dashTimer > 0 || p.speedBoostTimer > 0)) {
+      ctx.strokeStyle = p.stealthTimer > 0 ? 'rgba(217,91,102,0.28)' : 'rgba(184,41,54,0.68)';
+      ctx.lineWidth = 6;
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(p.scarfTrail[0].x, p.scarfTrail[0].y);
-      for (let i = 1; i < p.scarfTrail.length; i++) ctx.lineTo(p.scarfTrail[i].x, p.scarfTrail[i].y);
+      ctx.moveTo(p.scarfTrail[0].x, p.scarfTrail[0].y - 18);
+      for (let i = 1; i < p.scarfTrail.length; i++) {
+        ctx.lineTo(p.scarfTrail[i].x, p.scarfTrail[i].y - 18);
+      }
       ctx.stroke();
     }
 
     ctx.translate(p.x, p.y);
-    if (p.stealthTimer > 0) ctx.globalAlpha = 0.42;
+    if (p.stealthTimer > 0) ctx.globalAlpha = 0.45;
 
-    // Sequence 2..0 Angel Wings & Seq 0 Crown!
+    // Grounded elliptical shadow & subtle pathway sigil ring beneath gentleman's boots
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 21, 9, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = `${pw.accentColor}88`;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(0, 14, 24, 10.5, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Subtle golden aim-direction chevron around boots so combat aiming is unmistakable
+    ctx.save();
+    ctx.translate(Math.cos(p.aimAngle) * 29, 10 + Math.sin(p.aimAngle) * 14);
+    ctx.rotate(p.aimAngle);
+    ctx.fillStyle = '#f2c96b';
+    ctx.beginPath();
+    ctx.moveTo(7, 0);
+    ctx.lineTo(-3, -4);
+    ctx.lineTo(-3, 4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Sequence 2..0 Angel Wings & Seq 0 Deity Halo!
     if (this.profile.sequenceLevel <= 2) {
-      ctx.strokeStyle = `${pw.accentColor}aa`;
-      ctx.fillStyle = `${pw.accentColor}30`;
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = `${pw.accentColor}bb`;
+      ctx.fillStyle = `${pw.accentColor}2e`;
+      ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(-22, 0, 16, 8, -0.35, 0, Math.PI * 2);
-      ctx.ellipse(22, 0, 16, 8, 0.35, 0, Math.PI * 2);
+      ctx.ellipse(-28, -32, 18, 9, -0.4, 0, Math.PI * 2);
+      ctx.ellipse(28, -32, 18, 9, 0.4, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
     }
     if (this.profile.sequenceLevel === 0) {
       ctx.save();
-      ctx.translate(0, -14);
+      ctx.translate(0, -78);
       ctx.rotate(this.time);
       ctx.strokeStyle = pw.accentColor;
       ctx.lineWidth = 2.2;
       ctx.beginPath();
-      ctx.arc(0, 0, 26, 0, Math.PI * 2);
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
@@ -2601,38 +2944,41 @@ export class RaidEngine {
       ctx.strokeStyle = '#f2c96b';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.arc(0, 0, 28, 0, Math.PI * 2);
+      ctx.arc(0, -24, 38, 0, Math.PI * 2);
       ctx.stroke();
     }
 
-    // Frock Coat
-    ctx.fillStyle = p.hitFlash > 0 ? '#fff' : '#1b1d24';
-    ctx.strokeStyle = pw.accentColor;
-    ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.ellipse(0, 2, 15, 16, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    // European Victorian Gentleman Sprite!
+    const img = gameAssets.getImage('player_gentleman');
+    const moving = Math.hypot(p.vx, p.vy) > 12;
+    const walkBob = moving ? Math.abs(Math.sin(p.stepPhase)) * 5 : Math.sin(this.time * 2.6) * 1.4;
+    const walkTilt = moving ? Math.sin(p.stepPhase) * 0.045 : 0;
+    const flipX = Math.cos(p.aimAngle) < 0;
 
-    // Weapon
-    ctx.save();
-    ctx.rotate(p.aimAngle);
-    ctx.fillStyle = '#c8a258';
-    ctx.fillRect(12, -2.5, this.weaponDef.id === 'greatsword' ? 28 : 18, 4.5);
-    ctx.restore();
-
-    // Head & Victorian Top Hat
-    ctx.fillStyle = '#efe5d2';
-    ctx.beginPath();
-    ctx.arc(0, -7, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#121318';
-    ctx.beginPath();
-    ctx.ellipse(0, -11, 13, 5, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillRect(-8, -23, 16, 12);
-    ctx.fillStyle = pw.accentColor;
-    ctx.fillRect(-8, -14, 16, 3);
+    if (img) {
+      this.drawGroundedSprite(ctx, img, 0, 18 - walkBob, 92, flipX, walkTilt);
+      if (p.hitFlash > 0) {
+        ctx.fillStyle = 'rgba(255, 190, 190, 0.45)';
+        ctx.beginPath();
+        ctx.ellipse(0, -28, 20, 42, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // Fallback silhouette while decoding
+      ctx.fillStyle = p.hitFlash > 0 ? '#fff' : '#1b1d24';
+      ctx.strokeStyle = pw.accentColor;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 15, 16, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#efe5d2';
+      ctx.beginPath();
+      ctx.arc(0, -7, 7.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#121318';
+      ctx.fillRect(-8, -23, 16, 12);
+    }
 
     ctx.restore();
   }
