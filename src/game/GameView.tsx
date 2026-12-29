@@ -68,22 +68,61 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
   const [muted, setMuted] = useState(false);
   const [controlMode, setControlMode] = useState<ControlMode>('auto');
   const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouchOrMobile());
+  const [vp, setVp] = useState<{ w: number; h: number }>(() => {
+    if (typeof window === 'undefined') return { w: 390, h: 740 };
+    const vv = window.visualViewport;
+    return {
+      w: Math.max(320, Math.round(vv?.width || window.innerWidth || 390)),
+      h: Math.max(320, Math.round(vv?.height || window.innerHeight || 740)),
+    };
+  });
 
   useEffect(() => {
     const onFirstTouch = () => setIsTouchDevice(true);
-    const onResize = () => {
-      if (window.innerWidth < 900) setIsTouchDevice(true);
+    const syncViewport = () => {
+      const vv = window.visualViewport;
+      const w = Math.max(320, Math.round(vv?.width || window.innerWidth || 390));
+      const h = Math.max(320, Math.round(vv?.height || window.innerHeight || 740));
+      setVp((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      if (w < 900) setIsTouchDevice(true);
     };
     window.addEventListener('touchstart', onFirstTouch, { passive: true, once: true });
-    window.addEventListener('resize', onResize);
+    window.addEventListener('resize', syncViewport);
+    window.addEventListener('orientationchange', syncViewport);
+    window.visualViewport?.addEventListener('resize', syncViewport);
     return () => {
       window.removeEventListener('touchstart', onFirstTouch);
-      window.removeEventListener('resize', onResize);
+      window.removeEventListener('resize', syncViewport);
+      window.removeEventListener('orientationchange', syncViewport);
+      window.visualViewport?.removeEventListener('resize', syncViewport);
     };
   }, []);
 
   useEffect(() => {
-    window.scrollTo(0, 0);
+    try {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const rootEl = document.getElementById('root');
+      if (rootEl) rootEl.scrollTop = 0;
+    } catch {
+      // ignore
+    }
+
+    if (screen !== 'raid') return;
+
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevBodyHeight = document.body.style.height;
+    document.documentElement.style.overflow = 'hidden';
+    document.body.style.overflow = 'hidden';
+    document.body.style.height = '100%';
+
+    return () => {
+      document.documentElement.style.overflow = prevHtmlOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.body.style.height = prevBodyHeight;
+    };
   }, [screen]);
 
   const updateProfile = (updater: (prev: PlayerProfile) => PlayerProfile) => {
@@ -104,6 +143,7 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
     try {
       engine = new RaidEngine(canvasRef.current, profile, activeZoneId, {
         onSnapshot: (next) => setSnap(next),
+        onError: (msg) => setRaidError((prev) => prev ?? msg),
         onRaidFinished: (outcome) => {
           setShowBagModal(false);
           setRaidOutcome(outcome);
@@ -272,6 +312,13 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
         <SafehouseView
           profile={profile}
           onStartRaid={(zoneId) => {
+            try {
+              window.scrollTo(0, 0);
+              document.documentElement.scrollTop = 0;
+              document.body.scrollTop = 0;
+            } catch {
+              // ignore
+            }
             setActiveZoneId(zoneId);
             setShowBagModal(false);
             setSnap(null);
@@ -371,17 +418,29 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
 
   return (
     <div
-      className="fixed inset-0 overflow-hidden bg-[#0b0c10] select-none touch-none"
-      style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' }}
+      className="relative overflow-hidden bg-[#12141b] select-none touch-none"
+      style={{
+        position: 'relative',
+        width: `${vp.w}px`,
+        height: `${vp.h}px`,
+        overflow: 'hidden',
+      }}
     >
       <canvas
         ref={canvasRef}
-        className="block h-full w-full cursor-crosshair touch-none"
-        style={{ width: '100%', height: '100%', display: 'block' }}
+        className="block cursor-crosshair touch-none"
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          width: `${vp.w}px`,
+          height: `${vp.h}px`,
+          display: 'block',
+        }}
       />
 
       {raidError && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-5 text-[#efe5d2]">
+        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/88 p-5 text-[#efe5d2]">
           <div className="w-full max-w-md rounded-2xl border border-[#e04652]/55 bg-[#15131a] p-5 text-center shadow-2xl">
             <div className="text-xs tracking-widest text-[#e04652]">RAID ENGINE ERROR · 行动启动异常</div>
             <h3 className="mt-2 font-serif text-lg font-bold">进入街区失败</h3>

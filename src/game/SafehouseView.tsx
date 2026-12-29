@@ -64,7 +64,7 @@ export const NewGameScreen: React.FC<NewGamePickerProps> = ({
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#c8a258]/25 pb-4">
           <div>
             <div className="text-[11px] tracking-[0.26em] text-[#c8a258] uppercase">
-              LORD OF THE MYSTERIES · EXTRACTION &amp; POTION RITUAL
+              LORD OF THE MYSTERIES · EXTRACTION &amp; POTION RITUAL · v1.0.5
             </div>
             <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-[#efe5d2]">
               灰雾深渊 · 诡秘搜猎与晋升
@@ -284,6 +284,8 @@ export const SafehouseView: React.FC<SafehouseViewProps> = ({
                 <span>撤离 {profile.stats.extractions}/{profile.stats.raids} 次</span>
                 <span>·</span>
                 <span>仪式完成 {profile.stats.ritualsCompleted} 阶</span>
+                <span>·</span>
+                <span className="font-mono text-[#c8a258]/80">v1.0.5</span>
               </div>
             </div>
           </div>

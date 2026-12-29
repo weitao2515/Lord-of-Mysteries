@@ -206,6 +206,7 @@ interface PaperDecoy {
 export interface RaidCallbacks {
   onSnapshot: (snap: RaidSnapshot) => void;
   onRaidFinished: (outcome: RaidOutcome) => void;
+  onError?: (message: string) => void;
 }
 
 function clamp(v: number, min: number, max: number) {
@@ -662,6 +663,22 @@ export class RaidEngine {
   public startLoop() {
     if (this.rafId !== null) return;
     this.lastTime = performance.now();
+    let reportedError = false;
+    const reportErr = (err: unknown) => {
+      console.error('RaidEngine frame error:', err);
+      if (!reportedError) {
+        reportedError = true;
+        this.callbacks.onError?.(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+      }
+    };
+
+    try {
+      this.updateCamera(0.016);
+      this.render();
+    } catch (err) {
+      reportErr(err);
+    }
+
     const tick = (now: number) => {
       if (this.finished) return;
       this.rafId = requestAnimationFrame(tick);
@@ -671,7 +688,7 @@ export class RaidEngine {
         this.update(dt);
         this.render();
       } catch (err) {
-        console.error('RaidEngine frame error:', err);
+        reportErr(err);
       }
     };
     this.rafId = requestAnimationFrame(tick);
@@ -2166,11 +2183,16 @@ export class RaidEngine {
   private render() {
     const canvas = this.canvas;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = Math.max(1, canvas.clientWidth || window.innerWidth || 390);
-    const cssH = Math.max(1, canvas.clientHeight || window.innerHeight || 720);
-    if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
-      canvas.width = Math.floor(cssW * dpr);
-      canvas.height = Math.floor(cssH * dpr);
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    const fallbackW = Math.round(vv?.width || window.innerWidth || 390);
+    const fallbackH = Math.round(vv?.height || window.innerHeight || 720);
+    const cssW = Math.max(1, canvas.clientWidth || fallbackW);
+    const cssH = Math.max(1, canvas.clientHeight || fallbackH);
+    const targetW = Math.max(1, Math.floor(cssW * dpr));
+    const targetH = Math.max(1, Math.floor(cssH * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
     }
 
     const ctx = this.ctx;
