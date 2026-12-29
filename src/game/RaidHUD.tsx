@@ -78,11 +78,11 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-4 select-none">
+      <div className="pointer-events-none absolute inset-0 z-10 flex flex-col justify-between p-2 sm:p-4 select-none">
         {/* Top Row */}
         <div className="flex items-start justify-between gap-1.5 sm:gap-2">
           {/* Top-Left Vital & Acting Plaque */}
-          <div className="w-[158px] sm:w-72 rounded-xl border border-[#c8a258]/35 bg-[#101116]/90 px-2.5 py-1.5 sm:px-3 sm:py-2.5 shadow-xl backdrop-blur-md">
+          <div className="w-[158px] sm:w-72 rounded-xl border border-[#c8a258]/40 bg-[#101116]/94 px-2.5 py-1.5 sm:px-3 sm:py-2.5 shadow-xl">
             <div className="mb-1 flex items-center justify-between gap-1">
               <div className="flex items-center gap-1 min-w-0">
                 <span
@@ -195,7 +195,7 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
 
           {/* Top-Right Zone Info, Erosion Timer & Controls (Minimap sits directly below!) */}
           <div className="pointer-events-auto flex flex-col items-end gap-1">
-            <div className="flex items-center gap-1.5 sm:gap-2 rounded-xl border border-[#c8a258]/35 bg-[#101116]/90 px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs shadow-xl backdrop-blur-md">
+            <div className="flex items-center gap-1.5 sm:gap-2 rounded-xl border border-[#c8a258]/40 bg-[#101116]/94 px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs shadow-xl">
               <div className="text-right">
                 <div className="font-serif font-bold text-[#efe5d2]">{snap.zoneName}</div>
                 <div className={`font-mono text-[9px] sm:text-[10px] ${snap.erosionLevel >= 2 ? 'text-[#ff6b78]' : 'text-[#c8a258]'}`}>
@@ -372,7 +372,7 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
       {/* Mid-Raid Backpack & Gray Fog Secure Case Modal */}
       {showBagModal && (
         <div
-          className="fixed inset-0 z-40 flex items-start sm:items-center justify-center overflow-y-auto bg-[#08090d]/82 p-3 sm:p-4 backdrop-blur-sm touch-pan-y"
+          className="absolute inset-0 z-40 flex items-start sm:items-center justify-center overflow-y-auto bg-[#08090d]/88 p-3 sm:p-4 touch-pan-y"
           onClick={onToggleBag}
         >
           <div
@@ -481,7 +481,7 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
 
       {/* Pause Modal */}
       {snap.paused && !showBagModal && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#08090d]/82 p-4 backdrop-blur-md">
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-[#08090d]/88 p-4">
           <div className="w-full max-w-sm rounded-2xl border border-[#c8a258]/45 bg-[#12131a] p-6 text-center shadow-2xl">
             <h3 className="font-serif text-2xl font-bold text-[#efe5d2]">行动暂停</h3>
             <p className="mt-1 text-xs text-[#cfc4ad]/80">

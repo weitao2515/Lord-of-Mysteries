@@ -2,15 +2,11 @@
 
 @layer base {
   html,
-  body,
-  #root {
+  body {
     width: 100%;
     min-height: 100%;
     margin: 0;
     padding: 0;
-    overflow-x: hidden;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
     background-color: #0c0d10;
     color: #efe5d2;
     -webkit-user-select: none;
@@ -18,6 +14,13 @@
     -webkit-touch-callout: none;
     overscroll-behavior-y: contain;
     font-family: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  }
+
+  #root {
+    width: 100%;
+    min-height: 100%;
+    margin: 0;
+    padding: 0;
   }
 
   .font-serif {

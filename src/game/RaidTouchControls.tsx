@@ -28,14 +28,24 @@ export const RaidTouchControls: React.FC<RaidTouchControlsProps> = ({
   onUseConsumable,
 }) => {
   const [vp, setVp] = useState(() => ({
-    w: typeof window !== 'undefined' ? window.innerWidth : 1024,
-    h: typeof window !== 'undefined' ? window.innerHeight : 768,
+    w: typeof window !== 'undefined' ? Math.round(window.visualViewport?.width || window.innerWidth) : 1024,
+    h: typeof window !== 'undefined' ? Math.round(window.visualViewport?.height || window.innerHeight) : 768,
   }));
 
   useEffect(() => {
-    const onResize = () => setVp({ w: window.innerWidth, h: window.innerHeight });
+    const onResize = () =>
+      setVp({
+        w: Math.round(window.visualViewport?.width || window.innerWidth),
+        h: Math.round(window.visualViewport?.height || window.innerHeight),
+      });
     window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
+    };
   }, []);
 
   const isPhonePortrait = vp.w < 540;
@@ -93,7 +103,7 @@ export const RaidTouchControls: React.FC<RaidTouchControlsProps> = ({
   };
 
   return (
-    <div className="pointer-events-none fixed inset-0 z-20 select-none touch-none">
+    <div className="pointer-events-none absolute inset-0 z-20 select-none touch-none">
       {/* Left Quick Utility & Consumables Strip */}
       <div
         className="pointer-events-auto absolute left-2.5 sm:left-4 flex flex-wrap items-center gap-1.5"
