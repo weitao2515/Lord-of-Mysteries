@@ -1,103 +1,61 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { sound } from './audio';
+import { getPathwayDef, getSequenceNode } from './pathways';
+import { RaidEngine } from './raidEngine';
+import { RaidHUD, RaidSummaryModal } from './RaidHUD';
+import { RaidTouchControls } from './RaidTouchControls';
+import { RitualModal } from './RitualModal';
+import { NewGameScreen, SafehouseView } from './SafehouseView';
 import {
-  META_UPGRADES,
-  TOTAL_CHAMBERS,
-  getUpgradeCost,
-  loadMetaSave,
-  persistMetaSave,
-} from './content';
-import { GameEngine } from './engine';
-import { HUD } from './HUD';
-import {
-  BoonSelectModal,
-  PauseOrEndModal,
-  SanctuaryOverlay,
-  ShopModal,
-} from './Overlays';
-import { AscensionModal, SequenceTreeModal } from './SequenceModal';
-import { TouchControls } from './TouchControls';
-import {
+  AppScreen,
+  ConsumableId,
   ControlMode,
-  HudSnapshot,
-  MetaSave,
-  MetaUpgradeDef,
   PlayablePathwayId,
+  PlayerProfile,
+  RaidOutcome,
+  RaidSnapshot,
+  SealedArtifactId,
   WeaponId,
+  ZoneId,
 } from './types';
+import {
+  CONSUMABLES,
+  SEALED_ARTIFACTS,
+  clearProfile,
+  createFreshProfile,
+  getItemDef,
+  getPotionRecipe,
+  loadProfile,
+  saveProfile,
+} from './worldData';
 
 interface GameViewProps {
   onOpenCodex: () => void;
 }
 
-const INITIAL_SNAP: HudSnapshot = {
-  phase: 'sanctuary',
-  hp: 115,
-  maxHp: 115,
-  spirit: 110,
-  maxSpirit: 110,
-  madness: 0,
-  digestion: 0,
-  ultimateCharge: 22,
-  dashCharges: 2,
-  maxDashCharges: 2,
-  dashCooldownRatio: 1,
-  specialCooldownRatio: 1,
-  castCooldownRatio: 1,
-  ammo: 6,
-  maxAmmo: 6,
-  reloading: false,
-  gold: 25,
-  shardsEarned: 0,
-  chamber: 1,
-  totalChambers: TOTAL_CHAMBERS,
-  actName: '第一幕 · 廷根雾巷',
-  sequenceLevel: 9,
-  sequenceName: '占卜家',
-  sequenceTierLabel: '低序列',
-  actingRule: '以灵视洞悉危险，精准闪避敌方攻势',
-  pathwayId: 'fool',
-  pathwayName: '占卜家途径',
-  pathwayColor: '#c8a258',
-  sefirahGroupId: 'sefirah_castle',
-  lineage: [],
-  ascensionOptions: [],
-  canSwitchPathwayNext: false,
-  weaponId: 'revolver',
-  revivesLeft: 0,
-  enemiesRemaining: 0,
-  roomCleared: false,
-  doors: [],
-  autoAttack: false,
-  comboCount: 0,
-  kills: 0,
-  elapsedSec: 0,
-  boons: [],
-  boonChoices: [],
-  shopItems: [],
-  boss: null,
-  banner: null,
-  whisper: null,
-  nearbyDoorLabel: null,
-};
-
-function detectTouchDevice(): boolean {
+function detectTouch(): boolean {
   if (typeof window === 'undefined') return false;
   return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
 }
 
 export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const engineRef = useRef<GameEngine | null>(null);
+  const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
+  const [screen, setScreen] = useState<AppScreen>(() => (loadProfile() ? 'safehouse' : 'new_game'));
+  const [activeZoneId, setActiveZoneId] = useState<ZoneId>('tingen_alleys');
+  const [raidOutcome, setRaidOutcome] = useState<RaidOutcome | null>(null);
+  const [activeRitual, setActiveRitual] = useState<{
+    targetPathwayId: PlayablePathwayId;
+    switchType: 'same' | 'neighbor' | 'forbidden';
+  } | null>(null);
 
-  const [meta, setMeta] = useState<MetaSave>(() => loadMetaSave());
-  const [selectedPathway, setSelectedPathway] = useState<PlayablePathwayId>('fool');
-  const [selectedWeapon, setSelectedWeapon] = useState<WeaponId>('revolver');
-  const [snap, setSnap] = useState<HudSnapshot>(INITIAL_SNAP);
+  // Raid runtime state
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const engineRef = useRef<RaidEngine | null>(null);
+  const [snap, setSnap] = useState<RaidSnapshot | null>(null);
+  const [showBagModal, setShowBagModal] = useState(false);
   const [muted, setMuted] = useState(false);
   const [controlMode, setControlMode] = useState<ControlMode>('auto');
-  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouchDevice());
-  const [showSequenceTree, setShowSequenceTree] = useState(false);
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouch());
 
   useEffect(() => {
     const onFirstTouch = () => setIsTouchDevice(true);
@@ -105,28 +63,57 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
     return () => window.removeEventListener('touchstart', onFirstTouch);
   }, []);
 
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
+  const updateProfile = (updater: (prev: PlayerProfile) => PlayerProfile) => {
+    setProfile((prev) => {
+      if (!prev) return prev;
+      const next = updater(prev);
+      saveProfile(next);
+      return next;
+    });
+  };
 
-    const engine = new GameEngine(canvas, meta, {
+  // Mount/unmount RaidEngine when entering/leaving Raid screen
+  useEffect(() => {
+    if (screen !== 'raid' || !profile || !canvasRef.current) return;
+
+    const engine = new RaidEngine(canvasRef.current, profile, activeZoneId, {
       onSnapshot: (next) => setSnap(next),
-      onRunFinished: (res) => {
-        setMeta((prev) => {
-          const updated: MetaSave = {
+      onRaidFinished: (outcome) => {
+        setShowBagModal(false);
+        setRaidOutcome(outcome);
+        setScreen('raid_summary');
+
+        // Merge extracted items, gold, digestion, boss kills into persistent Profile!
+        setProfile((prev) => {
+          if (!prev) return prev;
+          const nextStash = { ...prev.stash };
+          for (const it of outcome.keptItems) {
+            nextStash[it.itemId] = (nextStash[it.itemId] ?? 0) + it.qty;
+          }
+          const clearedBosses = outcome.bossDefeatedId && !prev.clearedBosses.includes(outcome.bossDefeatedId)
+            ? [...prev.clearedBosses, outcome.bossDefeatedId]
+            : prev.clearedBosses;
+
+          const updated: PlayerProfile = {
             ...prev,
-            shards: prev.shards + res.shardsEarned,
-            bestChamber: Math.max(prev.bestChamber, res.chamber),
-            bestSequence: Math.min(prev.bestSequence, res.sequenceLevel),
-            runsCompleted: prev.runsCompleted + (res.victory ? 1 : 0),
-            totalKills: prev.totalKills + res.kills,
+            gold: prev.gold + outcome.goldEarned,
+            digestion: outcome.newDigestion,
+            actingCount: outcome.actingCount,
+            stash: nextStash,
+            clearedBosses,
+            stats: {
+              ...prev.stats,
+              raids: prev.stats.raids + 1,
+              extractions: prev.stats.extractions + (outcome.extracted ? 1 : 0),
+              kills: prev.stats.kills + outcome.kills,
+            },
           };
-          persistMetaSave(updated);
-          engine.updateMeta(updated);
+          saveProfile(updated);
           return updated;
         });
       },
     });
+    engine.setControlMode(controlMode);
     engineRef.current = engine;
     engine.startLoop();
 
@@ -135,74 +122,34 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
       engineRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    engineRef.current?.updateMeta(meta);
-  }, [meta]);
+  }, [screen, activeZoneId]);
 
   useEffect(() => {
     engineRef.current?.setControlMode(controlMode);
   }, [controlMode]);
 
-  // Keyboard shortcuts for Tab (Sequence Tree), 1-4 (Ascension / Boons)
+  // Tab opens Backpack & Gray Fog Secure Case during raid
   useEffect(() => {
+    if (screen !== 'raid') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.code === 'Tab' && (snap.phase === 'playing' || snap.phase === 'paused')) {
+      if (e.code === 'Tab') {
         e.preventDefault();
-        setShowSequenceTree((prev) => {
+        setShowBagModal((prev) => {
           const next = !prev;
           engineRef.current?.setPaused(next);
           return next;
         });
-        return;
-      }
-
-      if (snap.phase === 'boon_select') {
-        if (e.key === '1') engineRef.current?.chooseBoon(0);
-        if (e.key === '2') engineRef.current?.chooseBoon(1);
-        if (e.key === '3') engineRef.current?.chooseBoon(2);
-      } else if (snap.phase === 'ascension') {
-        if (e.key === '1') engineRef.current?.chooseAscension(0);
-        if (e.key === '2') engineRef.current?.chooseAscension(1);
-        if (e.key === '3') engineRef.current?.chooseAscension(2);
-        if (e.key === '4') engineRef.current?.chooseAscension(3);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [snap.phase]);
+  }, [screen]);
 
-  const handleOpenSequenceTree = () => {
-    if (snap.phase === 'playing') {
-      engineRef.current?.setPaused(true);
-      setShowSequenceTree(true);
-    }
-  };
-
-  const handleCloseSequenceTree = () => {
-    setShowSequenceTree(false);
-    if (snap.phase === 'paused') {
-      engineRef.current?.setPaused(false);
-    }
-  };
-
-  const handleBuyUpgrade = (id: MetaUpgradeDef['id']) => {
-    const def = META_UPGRADES.find((u) => u.id === id);
-    if (!def) return;
-    setMeta((prev) => {
-      const level = prev.upgrades[id] ?? 0;
-      if (level >= def.maxLevel) return prev;
-      const cost = getUpgradeCost(def, level);
-      if (prev.shards < cost) return prev;
-      sound.boonChime();
-      const updated: MetaSave = {
-        ...prev,
-        shards: prev.shards - cost,
-        upgrades: { ...prev.upgrades, [id]: level + 1 },
-      };
-      persistMetaSave(updated);
-      return updated;
+  const handleToggleBag = () => {
+    setShowBagModal((prev) => {
+      const next = !prev;
+      engineRef.current?.setPaused(next);
+      return next;
     });
   };
 
@@ -214,99 +161,222 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
     });
   };
 
-  const handleCloseShop = () => {
-    engineRef.current?.closeShop();
+  // Safe House Economy & Ritual Handlers
+  const handleChooseStartingPathway = (pwId: PlayablePathwayId) => {
+    const fresh = createFreshProfile(pwId);
+    saveProfile(fresh);
+    setProfile(fresh);
+    setScreen('safehouse');
   };
 
+  const handleCompleteRitual = () => {
+    if (!profile || !activeRitual) return;
+    const targetSeqLevel = Math.max(0, profile.sequenceLevel - 1);
+    const pw = getPathwayDef(activeRitual.targetPathwayId);
+    const seqNode = getSequenceNode(activeRitual.targetPathwayId, targetSeqLevel);
+    const recipe = getPotionRecipe(activeRitual.targetPathwayId, targetSeqLevel);
+
+    updateProfile((prev) => {
+      const nextStash = { ...prev.stash };
+      nextStash[recipe.mainItemId] = Math.max(0, (nextStash[recipe.mainItemId] ?? 0) - recipe.mainCount);
+      nextStash[recipe.suppItemId] = Math.max(0, (nextStash[recipe.suppItemId] ?? 0) - recipe.suppCount);
+
+      return {
+        ...prev,
+        pathwayId: activeRitual.targetPathwayId,
+        sequenceLevel: targetSeqLevel,
+        digestion: 0,
+        actingCount: 0,
+        stash: nextStash,
+        lineage: [
+          ...prev.lineage,
+          {
+            level: targetSeqLevel,
+            pathwayId: pw.id,
+            pathwayName: pw.name,
+            sequenceName: seqNode.name,
+            abilityName: seqNode.abilityName,
+            switched: pw.id !== prev.pathwayId,
+            switchType: activeRitual.switchType,
+            accentColor: pw.accentColor,
+          },
+        ],
+        stats: {
+          ...prev.stats,
+          ritualsCompleted: prev.stats.ritualsCompleted + 1,
+        },
+      };
+    });
+    setActiveRitual(null);
+  };
+
+  if (screen === 'new_game' || !profile) {
+    return (
+      <NewGameScreen
+        onChoosePathway={handleChooseStartingPathway}
+        onOpenCodex={onOpenCodex}
+      />
+    );
+  }
+
+  if (screen === 'raid_summary' && raidOutcome) {
+    return (
+      <RaidSummaryModal
+        outcome={raidOutcome}
+        onReturnSafehouse={() => {
+          setRaidOutcome(null);
+          setScreen('safehouse');
+        }}
+      />
+    );
+  }
+
+  if (screen === 'safehouse') {
+    const nextSeq = Math.max(0, profile.sequenceLevel - 1);
+    return (
+      <>
+        <SafehouseView
+          profile={profile}
+          onStartRaid={(zoneId) => {
+            setActiveZoneId(zoneId);
+            setShowBagModal(false);
+            setSnap(null);
+            setScreen('raid');
+          }}
+          onSelectWeapon={(weaponId: WeaponId) =>
+            updateProfile((p) => ({ ...p, weaponId }))
+          }
+          onEquipArtifact={(equippedArtifactId: SealedArtifactId | null) =>
+            updateProfile((p) => ({ ...p, equippedArtifactId }))
+          }
+          onBuyConsumable={(id: ConsumableId) => {
+            const def = CONSUMABLES.find((c) => c.id === id);
+            if (!def || profile.gold < def.price) return;
+            sound.boonChime();
+            updateProfile((p) => ({
+              ...p,
+              gold: p.gold - def.price,
+              consumables: { ...p.consumables, [id]: (p.consumables[id] ?? 0) + 1 },
+            }));
+          }}
+          onBuyItem={(itemId: string) => {
+            const def = getItemDef(itemId);
+            if (!def.buyPrice || profile.gold < def.buyPrice) return;
+            sound.boonChime();
+            updateProfile((p) => ({
+              ...p,
+              gold: p.gold - (def.buyPrice ?? 0),
+              stash: { ...p.stash, [itemId]: (p.stash[itemId] ?? 0) + 1 },
+            }));
+          }}
+          onBuyArtifact={(id: SealedArtifactId) => {
+            const def = SEALED_ARTIFACTS.find((a) => a.id === id);
+            if (!def || profile.gold < def.price || profile.ownedArtifacts.includes(id)) return;
+            sound.boonChime();
+            updateProfile((p) => ({
+              ...p,
+              gold: p.gold - def.price,
+              ownedArtifacts: [...p.ownedArtifacts, id],
+              equippedArtifactId: p.equippedArtifactId ?? id,
+            }));
+          }}
+          onSellItem={(itemId: string) => {
+            const def = getItemDef(itemId);
+            if ((profile.stash[itemId] ?? 0) <= 0) return;
+            sound.boonChime();
+            updateProfile((p) => ({
+              ...p,
+              gold: p.gold + def.sellPrice,
+              stash: { ...p.stash, [itemId]: Math.max(0, (p.stash[itemId] ?? 0) - 1) },
+            }));
+          }}
+          onSellAllRelics={() => {
+            let earned = 0;
+            const nextStash: Record<string, number> = { ...profile.stash };
+            for (const [id, qty] of Object.entries(nextStash) as [string, number][]) {
+              const def = getItemDef(id);
+              if (def.category === 'relic' && qty > 0) {
+                earned += def.sellPrice * qty;
+                nextStash[id] = 0;
+              }
+            }
+            if (earned <= 0) return;
+            sound.boonChime();
+            updateProfile((p) => ({ ...p, gold: p.gold + earned, stash: nextStash }));
+          }}
+          onStartRitual={(targetPathwayId, switchType) =>
+            setActiveRitual({ targetPathwayId, switchType })
+          }
+          onOpenCodex={onOpenCodex}
+          onResetProfile={() => {
+            clearProfile();
+            setProfile(null);
+            setScreen('new_game');
+          }}
+        />
+
+        {activeRitual && (
+          <RitualModal
+            targetPathwayId={activeRitual.targetPathwayId}
+            targetSequence={getSequenceNode(activeRitual.targetPathwayId, nextSeq)}
+            switchType={activeRitual.switchType}
+            onSuccess={handleCompleteRitual}
+            onCancel={() => setActiveRitual(null)}
+          />
+        )}
+      </>
+    );
+  }
+
+  // Active 2D Extraction Raid Screen
   const showTouchOverlay =
-    snap.phase === 'playing' &&
-    !showSequenceTree &&
+    Boolean(snap) &&
+    !snap?.paused &&
+    !showBagModal &&
     (controlMode === 'touch' || (controlMode === 'auto' && isTouchDevice));
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-[#0c0d10] select-none touch-none">
-      <canvas
-        ref={canvasRef}
-        className="block h-full w-full cursor-crosshair touch-none"
-      />
+    <div className="relative h-dvh w-screen overflow-hidden bg-[#0b0c10] select-none touch-none">
+      <canvas ref={canvasRef} className="block h-full w-full cursor-crosshair touch-none" />
 
-      {snap.phase !== 'sanctuary' && (
-        <HUD
+      {snap && (
+        <RaidHUD
           snap={snap}
           muted={muted}
           controlMode={controlMode}
           showTouchOverlay={showTouchOverlay}
+          showBagModal={showBagModal}
+          onToggleBag={handleToggleBag}
           onToggleMute={() => setMuted(sound.toggleMute())}
           onToggleControlMode={handleToggleControlMode}
           onToggleAutoAttack={() => engineRef.current?.toggleAutoAttack()}
-          onOpenSequenceTree={handleOpenSequenceTree}
-          onSelectDoor={(doorId) => engineRef.current?.enterDoorById(doorId)}
+          onToggleSpiritVision={() => engineRef.current?.toggleSpiritVision()}
+          onTriggerPendulum={() => engineRef.current?.triggerPendulum()}
+          onTriggerContext={() => engineRef.current?.triggerContextAction()}
+          onUseConsumable={(id) => engineRef.current?.useConsumable(id)}
+          onMoveToSecure={(uid) => engineRef.current?.moveItemToSecure(uid)}
+          onMoveFromSecure={(uid) => engineRef.current?.moveItemFromSecure(uid)}
+          onDropItem={(uid) => engineRef.current?.dropBagItem(uid)}
           onPause={() => engineRef.current?.setPaused(true)}
+          onResume={() => engineRef.current?.setPaused(false)}
+          onAbort={() => engineRef.current?.abortToSafehouse()}
         />
       )}
 
-      {showTouchOverlay && (
-        <TouchControls
+      {showTouchOverlay && snap && (
+        <RaidTouchControls
           snap={snap}
           onMove={(x, y) => engineRef.current?.setTouchInput({ moveX: x, moveY: y })}
           onAttackHold={(held) => engineRef.current?.setTouchInput({ attackHeld: held })}
           onAttackTap={() => engineRef.current?.triggerPrimaryTap()}
           onSpecial={() => engineRef.current?.triggerSpecial()}
           onDash={() => engineRef.current?.triggerDash()}
-          onCast={() => engineRef.current?.triggerCast()}
-          onUltimate={() => engineRef.current?.triggerUltimate()}
-          onToggleAutoAttack={() => engineRef.current?.toggleAutoAttack()}
+          onSignature={() => engineRef.current?.triggerSignatureSkill()}
+          onToggleVision={() => engineRef.current?.toggleSpiritVision()}
+          onTriggerPendulum={() => engineRef.current?.triggerPendulum()}
+          onUseConsumable={(id) => engineRef.current?.useConsumable(id)}
         />
       )}
-
-      {snap.phase === 'sanctuary' && (
-        <SanctuaryOverlay
-          meta={meta}
-          selectedPathway={selectedPathway}
-          selectedWeapon={selectedWeapon}
-          onSelectPathway={setSelectedPathway}
-          onSelectWeapon={setSelectedWeapon}
-          onStartRun={() => engineRef.current?.startNewRun(selectedWeapon, selectedPathway)}
-          onBuyUpgrade={handleBuyUpgrade}
-          onOpenCodex={onOpenCodex}
-        />
-      )}
-
-      {snap.phase === 'ascension' && (
-        <AscensionModal
-          snap={snap}
-          onChoose={(idx) => engineRef.current?.chooseAscension(idx)}
-        />
-      )}
-
-      {snap.phase === 'boon_select' && (
-        <BoonSelectModal
-          snap={snap}
-          onSelect={(idx) => engineRef.current?.chooseBoon(idx)}
-        />
-      )}
-
-      {snap.phase === 'shop' && (
-        <ShopModal
-          snap={snap}
-          onBuy={(id) => engineRef.current?.buyShopItem(id)}
-          onClose={handleCloseShop}
-        />
-      )}
-
-      {showSequenceTree && (
-        <SequenceTreeModal snap={snap} onClose={handleCloseSequenceTree} />
-      )}
-
-      {(snap.phase === 'paused' || snap.phase === 'victory' || snap.phase === 'defeat') &&
-        !showSequenceTree && (
-          <PauseOrEndModal
-            snap={snap}
-            onResume={() => engineRef.current?.setPaused(false)}
-            onRestart={() => engineRef.current?.startNewRun(selectedWeapon, selectedPathway)}
-            onReturnSanctuary={() => engineRef.current?.returnToSanctuary()}
-          />
-        )}
     </div>
   );
 };

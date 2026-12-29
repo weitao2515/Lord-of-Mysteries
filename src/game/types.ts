@@ -13,149 +13,127 @@ export type PlayablePathwayId =
   | 'twilight_giant'
   | 'death';
 
-export type TarotId = 'fool' | 'sun' | 'justice' | 'hanged_man' | 'star' | 'magician';
-
-export type Rarity = 'common' | 'rare' | 'epic' | 'mythic';
-
-export type RoomRewardType = 'boon' | 'shop' | 'anchor' | 'gold' | 'boss';
+export type ZoneId = 'tingen_alleys' | 'backlund_catacombs' | 'spirit_reef' | 'astral_throne';
 
 export type ControlMode = 'auto' | 'touch' | 'keyboard';
 
-export type GamePhase =
-  | 'sanctuary'
-  | 'playing'
-  | 'ascension'
-  | 'boon_select'
-  | 'shop'
-  | 'paused'
-  | 'victory'
-  | 'defeat';
+export type AppScreen = 'new_game' | 'safehouse' | 'raid' | 'raid_summary';
 
-export type SequencePerkTag =
-  | 'spirit_sight'
-  | 'clown_agility'
-  | 'magician_flame'
-  | 'faceless_evade'
-  | 'marionette_threads'
-  | 'bizarro_aoe'
-  | 'historical_echo'
-  | 'miracle_revive'
-  | 'attendant_domain'
-  | 'deity_fool'
-  | 'door_phase'
-  | 'trickmaster_bolts'
-  | 'astrologer_crit'
-  | 'scribe_cast'
-  | 'traveler_blink'
-  | 'secrets_vortex'
-  | 'wanderer_speed'
-  | 'planeswalker_multicast'
-  | 'key_of_stars'
-  | 'deity_door'
-  | 'marauder_gold'
-  | 'swindler_dodge'
-  | 'cryptologist_fragile'
-  | 'prometheus_lifesteal'
-  | 'dream_stealer'
-  | 'parasite_drain'
-  | 'mentor_confusion'
-  | 'trojan_crit'
-  | 'worm_of_time'
-  | 'deity_error'
-  | 'bard_purify'
-  | 'light_suppliant'
-  | 'solar_priest_burn'
-  | 'notary_power'
-  | 'priest_of_light'
-  | 'unshadowed_spear'
-  | 'justice_mentor'
-  | 'lightseeker_nova'
-  | 'white_angel_heal'
-  | 'deity_sun'
-  | 'sailor_vigor'
-  | 'folk_of_rage'
-  | 'seafarer_storm'
-  | 'wind_blessed'
-  | 'ocean_songster'
-  | 'cataclysm_lightning'
-  | 'sea_king_wrath'
-  | 'calamity_speed'
-  | 'thunder_god'
-  | 'deity_tyrant'
-  | 'spectator_calm'
-  | 'telepathist_crit'
-  | 'psychiatrist_placate'
-  | 'hypnotist_stun'
-  | 'dreamwalker_dodge'
-  | 'manipulator_fragile'
-  | 'dream_weaver'
-  | 'discerner_shield'
-  | 'author_fate'
-  | 'deity_visionary'
-  | 'sleepless_night'
-  | 'midnight_poet'
-  | 'nightmare_sleep'
-  | 'requiem_control'
-  | 'spirit_warlock'
-  | 'nightwatcher_exec'
-  | 'horror_bishop'
-  | 'servant_conceal'
-  | 'knight_misfortune'
-  | 'deity_darkness'
-  | 'warrior_body'
-  | 'pugilist_melee'
-  | 'weapon_master'
-  | 'dawn_paladin'
-  | 'guardian_shield'
-  | 'demon_hunter'
-  | 'silver_knight'
-  | 'glory_aura'
-  | 'hand_of_god'
-  | 'deity_twilight'
-  | 'corpse_collector'
-  | 'gravedigger_drain'
-  | 'spirit_medium'
-  | 'spirit_guide'
-  | 'gatekeeper_summon'
-  | 'undying_revive'
-  | 'ferryman_exec'
-  | 'death_consul'
-  | 'pale_emperor'
-  | 'deity_death';
+export type ItemCategory = 'main_material' | 'supp_material' | 'relic' | 'consumable';
+
+export type ActingTriggerType =
+  | 'ambush'
+  | 'perfect_dash'
+  | 'spirit_vision_kill'
+  | 'loot_container'
+  | 'marionette_kill'
+  | 'steal_item'
+  | 'boss_kill'
+  | 'clean_extract';
+
+export type ConsumableId = 'sun_charm' | 'calm_potion' | 'paper_pack';
+
+export type SealedArtifactId =
+  | 'creeping_hunger'
+  | 'quill_008'
+  | 'pale_mask'
+  | 'sun_brooch';
+
+export interface ItemDef {
+  id: string;
+  name: string;
+  category: ItemCategory;
+  rarity: 'common' | 'rare' | 'epic' | 'mythic';
+  sellPrice: number;
+  buyPrice?: number;
+  description: string;
+  /** For main_material: which sequence tier & sefirah/pathway it advances */
+  targetSeqLevel?: number;
+  sefirahGroup?: SefirahGroupId;
+  color: string;
+  icon: string;
+}
+
+export interface BagItem {
+  uid: string;
+  itemId: string;
+  qty: number;
+}
+
+export interface SealedArtifactDef {
+  id: SealedArtifactId;
+  code: string;
+  name: string;
+  price: number;
+  accentColor: string;
+  buffText: string;
+  drawbackText: string;
+}
+
+export interface ConsumableDef {
+  id: ConsumableId;
+  name: string;
+  price: number;
+  hotkey: string;
+  description: string;
+  color: string;
+}
+
+export interface ZoneDef {
+  id: ZoneId;
+  name: string;
+  subtitle: string;
+  recommendedSeq: string;
+  minSeqHint: number; // e.g. 9 for Tingen, 7 for Backlund, 5 for Spirit Reef, 2 for Astral Throne
+  bossName: string;
+  bossId: 'boss_lanevus' | 'boss_bishop' | 'boss_amon' | 'boss_true_creator';
+  accentColor: string;
+  theme: 'tingen' | 'backlund' | 'spirit' | 'astral';
+  description: string;
+  dropSeqLevels: number[];
+  landmarks: { name: string; x: number; y: number }[];
+}
 
 export interface SequenceNodeDef {
   level: number; // 9 down to 0
   name: string;
-  tierLabel: string; // 低序列 / 中序列 / 半神·圣者 / 天使 / 真神
+  tierLabel: string;
   actingRule: string;
+  actingTrigger: ActingTriggerType;
+  actingTargetCount: number;
+  actingTaskLabel: string;
   abilityName: string;
   abilityDesc: string;
-  perkTag: SequencePerkTag;
   hpBonus: number;
-  damagePct: number; // additive %
+  damagePct: number;
   spiritBonus: number;
+  /** Canon ritual requirement text for Demigod+ (Seq 4..0) */
+  ritualNote?: string;
+  requiredBossId?: ZoneDef['bossId'];
 }
 
 export interface PlayablePathwayDef {
   id: PlayablePathwayId;
-  name: string; // e.g. 占卜家途径
-  deityName: string; // e.g. 愚者
+  name: string;
+  deityName: string;
   sefirahGroup: SefirahGroupId;
   accentColor: string;
   emblem: string;
   recommendedWeapon: WeaponId;
+  signatureSkillName: string;
+  signatureSkillDesc: string;
   summary: string;
-  sequences: SequenceNodeDef[]; // index 0 = seq 9, index 9 = seq 0
+  sequences: SequenceNodeDef[]; // index 0 = Seq 9, index 9 = Seq 0
 }
 
 export interface SefirahGroupDef {
   id: SefirahGroupId;
-  name: string; // e.g. 源堡 · 诡秘之主
+  name: string;
   aboveSequenceTitle: string;
   accentColor: string;
   description: string;
   pathways: PlayablePathwayId[];
-  switchFromSeq: number; // canon: 4 (Demigod)
+  switchFromSeq: number; // 4
 }
 
 export interface LineageEntry {
@@ -164,22 +142,9 @@ export interface LineageEntry {
   pathwayName: string;
   sequenceName: string;
   abilityName: string;
-  perkTag: SequencePerkTag;
   switched: boolean;
-  switchType?: 'same' | 'neighbor' | 'forbidden';
-  accentColor: string;
-}
-
-export interface AscensionOption {
-  pathwayId: PlayablePathwayId;
-  pathwayName: string;
-  deityName: string;
-  sequence: SequenceNodeDef;
   switchType: 'same' | 'neighbor' | 'forbidden';
-  madnessCost: number;
   accentColor: string;
-  emblem: string;
-  warning?: string;
 }
 
 export interface WeaponDef {
@@ -199,139 +164,84 @@ export interface WeaponDef {
   accentColor: string;
 }
 
-export interface BoonDef {
-  id: string;
-  tarotId: TarotId;
-  tarotTitle: string;
-  tarotHolder: string;
-  pathwayName: string;
-  name: string;
-  description: string;
-  accentColor: string;
-  rarity: Rarity;
-  effectKey:
-    | 'fool_paper_bomb'
-    | 'fool_spirit_threads'
-    | 'fool_fate_crit'
-    | 'fool_historical_echo'
-    | 'sun_holy_burn'
-    | 'sun_notary_power'
-    | 'sun_solar_spear'
-    | 'sun_purify_dash'
-    | 'justice_psychic_fragile'
-    | 'justice_placate'
-    | 'justice_frenzy_whisper'
-    | 'justice_mental_shield'
-    | 'hanged_storm_lightning'
-    | 'hanged_wind_dash'
-    | 'hanged_sea_wrath'
-    | 'hanged_thunder_crit'
-    | 'star_requiem_freeze'
-    | 'star_red_glove_exec'
-    | 'star_shadow_step'
-    | 'star_midnight_regen'
-    | 'magician_astral_blink'
-    | 'magician_record_cast'
-    | 'magician_space_vortex'
-    | 'magician_door_mastery';
-  baseValue: number;
+export interface PlayerProfile {
+  initialized: boolean;
+  pathwayId: PlayablePathwayId;
+  sequenceLevel: number; // 9 down to 0
+  digestion: number; // 0..100
+  actingCount: number;
+  lineage: LineageEntry[];
+  gold: number;
+  weaponId: WeaponId;
+  equippedArtifactId: SealedArtifactId | null;
+  ownedArtifacts: SealedArtifactId[];
+  /** ItemId -> count in Gray Fog Stash */
+  stash: Record<string, number>;
+  consumables: Record<ConsumableId, number>;
+  clearedBosses: string[];
+  stats: {
+    raids: number;
+    extractions: number;
+    kills: number;
+    ritualsCompleted: number;
+  };
 }
 
-export interface ActiveBoon {
-  def: BoonDef;
-  rarity: Rarity;
-  level: number;
-  value: number;
-}
-
-export interface MetaUpgradeDef {
-  id: 'vitality' | 'spirituality' | 'paper_stock' | 'potion_mastery' | 'anchor_revive';
-  name: string;
-  subtitle: string;
-  description: string;
-  maxLevel: number;
-  baseCost: number;
-  costStep: number;
-}
-
-export interface MetaSave {
-  shards: number;
-  bestChamber: number;
-  bestSequence: number; // 9 down to 0
-  runsCompleted: number;
-  totalKills: number;
-  upgrades: Record<MetaUpgradeDef['id'], number>;
-}
-
-export interface ShopItem {
-  id: string;
-  name: string;
-  description: string;
-  cost: number;
-  icon: 'potion' | 'anchor' | 'vitality' | 'boon' | 'spirit';
-  purchased: boolean;
-}
-
-export interface DoorOption {
-  id: string;
-  side: 'left' | 'right';
-  rewardType: RoomRewardType;
-  tarotId?: TarotId;
+export interface ContextPrompt {
+  kind: 'loot' | 'extract' | 'marionette' | 'steal';
   label: string;
   sublabel: string;
-  x: number;
-  y: number;
+  targetId: number;
+  progress: number; // 0..1
   accentColor: string;
 }
 
-export interface HudSnapshot {
-  phase: GamePhase;
+export interface RaidSnapshot {
+  zoneName: string;
+  zoneSubtitle: string;
   hp: number;
   maxHp: number;
   spirit: number;
   maxSpirit: number;
   madness: number; // 0..100
-  digestion: number; // 0..100 potion digestion progress
-  ultimateCharge: number; // 0..100
-  dashCharges: number;
-  maxDashCharges: number;
-  dashCooldownRatio: number;
-  specialCooldownRatio: number;
-  castCooldownRatio: number;
-  ammo?: number;
-  maxAmmo?: number;
-  reloading?: boolean;
-  gold: number;
-  shardsEarned: number;
-  chamber: number;
-  totalChambers: number;
-  actName: string;
-  sequenceLevel: number; // 9 down to 0
+  digestion: number; // 0..100
+  actingCount: number;
+  actingTargetCount: number;
+  actingTaskLabel: string;
+  sequenceLevel: number;
   sequenceName: string;
-  sequenceTierLabel: string;
-  actingRule: string;
   pathwayId: PlayablePathwayId;
   pathwayName: string;
   pathwayColor: string;
-  sefirahGroupId: SefirahGroupId;
-  lineage: LineageEntry[];
-  ascensionOptions: AscensionOption[];
-  canSwitchPathwayNext: boolean;
+  signatureSkillName: string;
   weaponId: WeaponId;
-  revivesLeft: number;
-  enemiesRemaining: number;
-  roomCleared: boolean;
-  doors: DoorOption[];
+  ammo?: number;
+  maxAmmo?: number;
+  reloading?: boolean;
+  dashCharges: number;
+  maxDashCharges: number;
+  specialCooldownRatio: number;
+  signatureCooldownRatio: number;
+  pendulumCooldownRatio: number;
+  spiritVisionOn: boolean;
+  pendulumActive: boolean;
   autoAttack: boolean;
-  comboCount: number;
+  erosionSec: number; // time elapsed in raid
+  erosionLevel: number; // 0..3
+  artifactId: SealedArtifactId | null;
+  artifactTimer: number; // e.g. Creeping Hunger countdown
+  marionetteCount: number;
+  bag: BagItem[];
+  bagCapacity: number;
+  secureCase: BagItem[];
+  secureCapacity: number;
+  consumables: Record<ConsumableId, number>;
+  goldFound: number;
   kills: number;
-  elapsedSec: number;
-  boons: ActiveBoon[];
-  boonChoices: ActiveBoon[];
-  shopItems: ShopItem[];
+  contextPrompt: ContextPrompt | null;
+  extractingProgress: number; // 0..1
   boss: {
     name: string;
-    title: string;
     hp: number;
     maxHp: number;
     phase: number;
@@ -342,14 +252,26 @@ export interface HudSnapshot {
     color: string;
   } | null;
   whisper: string | null;
-  nearbyDoorLabel: string | null;
+  paused: boolean;
+}
+
+export interface RaidOutcome {
+  extracted: boolean;
+  zoneId: ZoneId;
+  zoneName: string;
+  keptItems: BagItem[];
+  lostItems: BagItem[];
+  goldEarned: number;
+  kills: number;
+  digestionGained: number;
+  newDigestion: number;
+  actingCount: number;
+  bossDefeatedId: string | null;
+  durationSec: number;
 }
 
 export interface TouchInputState {
   moveX: number;
   moveY: number;
   attackHeld: boolean;
-  aimX: number;
-  aimY: number;
-  hasManualAim: boolean;
 }
