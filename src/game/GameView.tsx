@@ -63,6 +63,10 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
     return () => window.removeEventListener('touchstart', onFirstTouch);
   }, []);
 
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [screen]);
+
   const updateProfile = (updater: (prev: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
       if (!prev) return prev;
@@ -336,7 +340,7 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
     (controlMode === 'touch' || (controlMode === 'auto' && isTouchDevice));
 
   return (
-    <div className="relative h-dvh w-screen overflow-hidden bg-[#0b0c10] select-none touch-none">
+    <div className="fixed inset-0 overflow-hidden bg-[#0b0c10] select-none touch-none">
       <canvas ref={canvasRef} className="block h-full w-full cursor-crosshair touch-none" />
 
       {snap && (
