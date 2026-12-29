@@ -59,7 +59,7 @@ export const NewGameScreen: React.FC<NewGamePickerProps> = ({
   const currentPw = getPathwayDef(selectedPw);
 
   return (
-    <div className="min-h-dvh w-full bg-[#0b0c10] px-3 py-5 sm:p-6 flex flex-col items-center justify-start sm:justify-center touch-pan-y">
+    <div className="min-h-screen min-h-dvh w-full bg-[#0b0c10] px-3 py-5 sm:p-6 flex flex-col items-center justify-start sm:justify-center touch-pan-y">
       <div className="w-full max-w-5xl rounded-2xl border border-[#c8a258]/45 bg-[#12131a]/96 p-4 sm:p-7 shadow-2xl">
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#c8a258]/25 pb-4">
           <div>
@@ -251,7 +251,7 @@ export const SafehouseView: React.FC<SafehouseViewProps> = ({
   }, 0);
 
   return (
-    <div className="min-h-dvh w-full bg-[#0b0c10] text-[#efe5d2] pb-12 touch-pan-y">
+    <div className="min-h-screen min-h-dvh w-full bg-[#0b0c10] text-[#efe5d2] pb-12 touch-pan-y">
       <div className="mx-auto w-full max-w-6xl p-3 sm:p-5">
         {/* Top Safe House Header */}
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#c8a258]/40 bg-[#12131a]/95 p-4 shadow-xl">

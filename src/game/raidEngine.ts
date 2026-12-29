@@ -663,11 +663,16 @@ export class RaidEngine {
     if (this.rafId !== null) return;
     this.lastTime = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min((now - this.lastTime) / 1000, 0.05);
-      this.lastTime = now;
-      this.update(dt);
-      this.render();
+      if (this.finished) return;
       this.rafId = requestAnimationFrame(tick);
+      try {
+        const dt = Math.min(Math.max(0, (now - this.lastTime) / 1000), 0.05);
+        this.lastTime = now;
+        this.update(dt);
+        this.render();
+      } catch (err) {
+        console.error('RaidEngine frame error:', err);
+      }
     };
     this.rafId = requestAnimationFrame(tick);
     this.emitSnapshot(true);
@@ -2161,8 +2166,8 @@ export class RaidEngine {
   private render() {
     const canvas = this.canvas;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const cssW = canvas.clientWidth || window.innerWidth;
-    const cssH = canvas.clientHeight || window.innerHeight;
+    const cssW = Math.max(1, canvas.clientWidth || window.innerWidth || 390);
+    const cssH = Math.max(1, canvas.clientHeight || window.innerHeight || 720);
     if (canvas.width !== Math.floor(cssW * dpr) || canvas.height !== Math.floor(cssH * dpr)) {
       canvas.width = Math.floor(cssW * dpr);
       canvas.height = Math.floor(cssH * dpr);
@@ -2173,7 +2178,7 @@ export class RaidEngine {
     ctx.scale(dpr, dpr);
 
     // Base backdrop
-    ctx.fillStyle = this.spiritVisionOn ? '#091418' : '#0b0c10';
+    ctx.fillStyle = this.spiritVisionOn ? '#0c1c22' : '#12141b';
     ctx.fillRect(0, 0, cssW, cssH);
 
     const sx = (Math.random() - 0.5) * this.shakeAmp * 2;
@@ -2199,22 +2204,22 @@ export class RaidEngine {
 
     ctx.restore();
 
-    // Fog of War / Spirit Vision / Crimson Moon Vignette
+    // Fog of War / Spirit Vision / Crimson Moon Vignette (softened for mobile visibility)
     const vGrad = ctx.createRadialGradient(
       cssW / 2,
       cssH / 2,
-      Math.min(cssW, cssH) * (this.spiritVisionOn ? 0.36 : 0.24),
+      Math.min(cssW, cssH) * (this.spiritVisionOn ? 0.42 : 0.32),
       cssW / 2,
       cssH / 2,
-      Math.max(cssW, cssH) * 0.72
+      Math.max(cssW, cssH) * 0.78
     );
     vGrad.addColorStop(0, 'rgba(0,0,0,0)');
     if (this.spiritVisionOn) {
-      vGrad.addColorStop(1, 'rgba(18, 68, 72, 0.55)');
+      vGrad.addColorStop(1, 'rgba(18, 68, 72, 0.42)');
     } else if (this.player.madness > 45 || this.erosionLevel >= 2) {
-      vGrad.addColorStop(1, 'rgba(130, 20, 32, 0.62)');
+      vGrad.addColorStop(1, 'rgba(130, 20, 32, 0.48)');
     } else {
-      vGrad.addColorStop(1, 'rgba(5, 6, 9, 0.72)');
+      vGrad.addColorStop(1, 'rgba(6, 7, 11, 0.46)');
     }
     ctx.fillStyle = vGrad;
     ctx.fillRect(0, 0, cssW, cssH);
@@ -2229,15 +2234,15 @@ export class RaidEngine {
     const theme = this.zone.theme;
     const base =
       this.spiritVisionOn
-        ? '#101d22'
+        ? '#14262d'
         : theme === 'tingen'
-          ? '#16181e'
+          ? '#1e212a'
           : theme === 'backlund'
-            ? '#1a1216'
+            ? '#24181e'
             : theme === 'spirit'
-              ? '#141d24'
-              : '#1c1215';
-    const grid = this.spiritVisionOn ? '#1a3138' : '#20222a';
+              ? '#1a252e'
+              : '#26181c';
+    const grid = this.spiritVisionOn ? '#22404a' : '#2b2e3a';
 
     ctx.fillStyle = base;
     ctx.fillRect(BORDER, BORDER, MAP_W - BORDER * 2, MAP_H - BORDER * 2);
@@ -2260,12 +2265,12 @@ export class RaidEngine {
     // Gaslamp amber pools
     for (const lp of this.lamps) {
       const fl = 0.9 + Math.sin(this.time * 6 + lp.x) * 0.1;
-      const g = ctx.createRadialGradient(lp.x, lp.y, 12, lp.x, lp.y, 210 * fl);
-      g.addColorStop(0, this.spiritVisionOn ? 'rgba(115,179,165,0.16)' : 'rgba(224,138,60,0.16)');
+      const g = ctx.createRadialGradient(lp.x, lp.y, 12, lp.x, lp.y, 240 * fl);
+      g.addColorStop(0, this.spiritVisionOn ? 'rgba(115,179,165,0.26)' : 'rgba(224,138,60,0.26)');
       g.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = g;
       ctx.beginPath();
-      ctx.arc(lp.x, lp.y, 210 * fl, 0, Math.PI * 2);
+      ctx.arc(lp.x, lp.y, 240 * fl, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -2736,11 +2741,21 @@ export class RaidEngine {
 
     ctx.save();
     ctx.translate(mx, my);
-    ctx.fillStyle = 'rgba(14, 15, 20, 0.84)';
-    ctx.strokeStyle = 'rgba(200, 162, 88, 0.45)';
+    ctx.fillStyle = 'rgba(14, 15, 20, 0.86)';
+    ctx.strokeStyle = 'rgba(200, 162, 88, 0.55)';
     ctx.lineWidth = 1.5;
+    const rad = 10;
     ctx.beginPath();
-    ctx.roundRect(0, 0, mw, mh, 10);
+    ctx.moveTo(rad, 0);
+    ctx.lineTo(mw - rad, 0);
+    ctx.quadraticCurveTo(mw, 0, mw, rad);
+    ctx.lineTo(mw, mh - rad);
+    ctx.quadraticCurveTo(mw, mh, mw - rad, mh);
+    ctx.lineTo(rad, mh);
+    ctx.quadraticCurveTo(0, mh, 0, mh - rad);
+    ctx.lineTo(0, rad);
+    ctx.quadraticCurveTo(0, 0, rad, 0);
+    ctx.closePath();
     ctx.fill();
     ctx.stroke();
 

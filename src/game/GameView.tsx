@@ -35,10 +35,16 @@ interface GameViewProps {
 
 function detectTouchOrMobile(): boolean {
   if (typeof window === 'undefined') return false;
+  let coarse = false;
+  try {
+    coarse = typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  } catch {
+    coarse = false;
+  }
   return (
     'ontouchstart' in window ||
-    navigator.maxTouchPoints > 0 ||
-    window.matchMedia('(pointer: coarse)').matches ||
+    (typeof navigator !== 'undefined' && navigator.maxTouchPoints > 0) ||
+    coarse ||
     window.innerWidth < 900
   );
 }
@@ -48,6 +54,7 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
   const [screen, setScreen] = useState<AppScreen>(() => (loadProfile() ? 'safehouse' : 'new_game'));
   const [activeZoneId, setActiveZoneId] = useState<ZoneId>('tingen_alleys');
   const [raidOutcome, setRaidOutcome] = useState<RaidOutcome | null>(null);
+  const [raidError, setRaidError] = useState<string | null>(null);
   const [activeRitual, setActiveRitual] = useState<{
     targetPathwayId: PlayablePathwayId;
     switchType: 'same' | 'neighbor' | 'forbidden';
@@ -91,50 +98,61 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
   // Mount/unmount RaidEngine when entering/leaving Raid screen
   useEffect(() => {
     if (screen !== 'raid' || !profile || !canvasRef.current) return;
+    setRaidError(null);
 
-    const engine = new RaidEngine(canvasRef.current, profile, activeZoneId, {
-      onSnapshot: (next) => setSnap(next),
-      onRaidFinished: (outcome) => {
-        setShowBagModal(false);
-        setRaidOutcome(outcome);
-        setScreen('raid_summary');
+    let engine: RaidEngine | null = null;
+    try {
+      engine = new RaidEngine(canvasRef.current, profile, activeZoneId, {
+        onSnapshot: (next) => setSnap(next),
+        onRaidFinished: (outcome) => {
+          setShowBagModal(false);
+          setRaidOutcome(outcome);
+          setScreen('raid_summary');
 
-        // Merge extracted items, gold, digestion, boss kills into persistent Profile!
-        setProfile((prev) => {
-          if (!prev) return prev;
-          const nextStash = { ...prev.stash };
-          for (const it of outcome.keptItems) {
-            nextStash[it.itemId] = (nextStash[it.itemId] ?? 0) + it.qty;
-          }
-          const clearedBosses = outcome.bossDefeatedId && !prev.clearedBosses.includes(outcome.bossDefeatedId)
-            ? [...prev.clearedBosses, outcome.bossDefeatedId]
-            : prev.clearedBosses;
+          // Merge extracted items, gold, digestion, boss kills into persistent Profile!
+          setProfile((prev) => {
+            if (!prev) return prev;
+            const nextStash = { ...prev.stash };
+            for (const it of outcome.keptItems) {
+              nextStash[it.itemId] = (nextStash[it.itemId] ?? 0) + it.qty;
+            }
+            const clearedBosses = outcome.bossDefeatedId && !prev.clearedBosses.includes(outcome.bossDefeatedId)
+              ? [...prev.clearedBosses, outcome.bossDefeatedId]
+              : prev.clearedBosses;
 
-          const updated: PlayerProfile = {
-            ...prev,
-            gold: prev.gold + outcome.goldEarned,
-            digestion: outcome.newDigestion,
-            actingCount: outcome.actingCount,
-            stash: nextStash,
-            clearedBosses,
-            stats: {
-              ...prev.stats,
-              raids: prev.stats.raids + 1,
-              extractions: prev.stats.extractions + (outcome.extracted ? 1 : 0),
-              kills: prev.stats.kills + outcome.kills,
-            },
-          };
-          saveProfile(updated);
-          return updated;
-        });
-      },
-    });
-    engine.setControlMode(controlMode);
-    engineRef.current = engine;
-    engine.startLoop();
+            const updated: PlayerProfile = {
+              ...prev,
+              gold: prev.gold + outcome.goldEarned,
+              digestion: outcome.newDigestion,
+              actingCount: outcome.actingCount,
+              stash: nextStash,
+              clearedBosses,
+              stats: {
+                ...prev.stats,
+                raids: prev.stats.raids + 1,
+                extractions: prev.stats.extractions + (outcome.extracted ? 1 : 0),
+                kills: prev.stats.kills + outcome.kills,
+              },
+            };
+            saveProfile(updated);
+            return updated;
+          });
+        },
+      });
+      engine.setControlMode(controlMode);
+      engineRef.current = engine;
+      engine.startLoop();
+    } catch (err) {
+      console.error('RaidEngine startup failed:', err);
+      setRaidError(err instanceof Error ? `${err.name}: ${err.message}` : String(err));
+    }
 
     return () => {
-      engine.destroy();
+      try {
+        engine?.destroy();
+      } catch {
+        // ignore cleanup error
+      }
       engineRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -352,8 +370,37 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
     (controlMode === 'touch' || (controlMode === 'auto' && isTouchDevice));
 
   return (
-    <div className="fixed inset-0 overflow-hidden bg-[#0b0c10] select-none touch-none">
-      <canvas ref={canvasRef} className="block h-full w-full cursor-crosshair touch-none" />
+    <div
+      className="fixed inset-0 overflow-hidden bg-[#0b0c10] select-none touch-none"
+      style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 0, width: '100%', height: '100%' }}
+    >
+      <canvas
+        ref={canvasRef}
+        className="block h-full w-full cursor-crosshair touch-none"
+        style={{ width: '100%', height: '100%', display: 'block' }}
+      />
+
+      {raidError && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-5 text-[#efe5d2]">
+          <div className="w-full max-w-md rounded-2xl border border-[#e04652]/55 bg-[#15131a] p-5 text-center shadow-2xl">
+            <div className="text-xs tracking-widest text-[#e04652]">RAID ENGINE ERROR · 行动启动异常</div>
+            <h3 className="mt-2 font-serif text-lg font-bold">进入街区失败</h3>
+            <p className="mt-2 break-all rounded-lg border border-white/10 bg-black/40 p-2.5 text-left font-mono text-[11px] text-[#f2b84b]">
+              {raidError}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setRaidError(null);
+                setScreen('safehouse');
+              }}
+              className="mt-4 rounded-lg border border-[#e6c882]/70 bg-[#2c2416] px-4 py-2 text-xs font-bold text-[#efe5d2]"
+            >
+              返回灰雾安全屋
+            </button>
+          </div>
+        </div>
+      )}
 
       {snap && (
         <RaidHUD
