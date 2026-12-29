@@ -56,7 +56,11 @@ export const RaidTouchControls: React.FC<RaidTouchControlsProps> = ({
 
   const handleJoyDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (joyPointerId.current !== null) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore unsupported pointer capture on older mobile WebViews
+    }
     const rect = zoneRef.current?.getBoundingClientRect();
     const ox = rect ? e.clientX - rect.left : defaultOx;
     const oy = rect ? e.clientY - rect.top : defaultOy;
@@ -183,7 +187,7 @@ export const RaidTouchControls: React.FC<RaidTouchControlsProps> = ({
           }}
         >
           <div
-            className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#e6c882] shadow-lg"
+            className="absolute left-1/2 top-1/2 rounded-full border-2 border-[#e6c882] shadow-lg"
             style={{
               width: joyKnobSize,
               height: joyKnobSize,
@@ -261,7 +265,11 @@ export const RaidTouchControls: React.FC<RaidTouchControlsProps> = ({
             type="button"
             onPointerDown={(e) => {
               e.preventDefault();
-              e.currentTarget.setPointerCapture(e.pointerId);
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore unsupported pointer capture on older mobile WebViews
+              }
               onAttackTap();
               onAttackHold(true);
             }}
@@ -399,7 +407,11 @@ export const RaidTouchControls: React.FC<RaidTouchControlsProps> = ({
             type="button"
             onPointerDown={(e) => {
               e.preventDefault();
-              e.currentTarget.setPointerCapture(e.pointerId);
+              try {
+                e.currentTarget.setPointerCapture(e.pointerId);
+              } catch {
+                // ignore unsupported pointer capture on older mobile WebViews
+              }
               onAttackTap();
               onAttackHold(true);
             }}

@@ -515,7 +515,7 @@ export const RaidSummaryModal: React.FC<{
   onReturnSafehouse: () => void;
 }> = ({ outcome, onReturnSafehouse }) => {
   return (
-    <div className="min-h-dvh w-full bg-[#0b0c10] px-3 py-6 sm:p-6 flex flex-col items-center justify-start sm:justify-center touch-pan-y">
+    <div className="min-h-screen min-h-dvh w-full bg-[#0b0c10] px-3 py-6 sm:p-6 flex flex-col items-center justify-start sm:justify-center touch-pan-y">
       <div className="w-full max-w-xl rounded-2xl border border-[#c8a258]/50 bg-[#12131a]/98 p-5 sm:p-6 shadow-2xl">
         <div className="text-center">
           <div

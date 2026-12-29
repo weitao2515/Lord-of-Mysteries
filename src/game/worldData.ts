@@ -521,9 +521,30 @@ export function loadProfile(): PlayerProfile | null {
   try {
     const raw = localStorage.getItem(PROFILE_SAVE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as PlayerProfile;
+    const parsed = JSON.parse(raw) as Partial<PlayerProfile>;
     if (parsed && parsed.initialized && parsed.pathwayId) {
-      return parsed;
+      const base = createFreshProfile(parsed.pathwayId);
+      return {
+        ...base,
+        ...parsed,
+        pathwayId: base.pathwayId,
+        sequenceLevel: typeof parsed.sequenceLevel === 'number' ? Math.max(0, Math.min(9, parsed.sequenceLevel)) : base.sequenceLevel,
+        digestion: typeof parsed.digestion === 'number' ? parsed.digestion : 0,
+        actingCount: typeof parsed.actingCount === 'number' ? parsed.actingCount : 0,
+        gold: typeof parsed.gold === 'number' ? parsed.gold : base.gold,
+        lineage: Array.isArray(parsed.lineage) && parsed.lineage.length > 0 ? parsed.lineage : base.lineage,
+        ownedArtifacts: Array.isArray(parsed.ownedArtifacts) ? parsed.ownedArtifacts : [],
+        stash: parsed.stash && typeof parsed.stash === 'object' ? parsed.stash : base.stash,
+        consumables: {
+          ...base.consumables,
+          ...(parsed.consumables && typeof parsed.consumables === 'object' ? parsed.consumables : {}),
+        },
+        clearedBosses: Array.isArray(parsed.clearedBosses) ? parsed.clearedBosses : [],
+        stats: {
+          ...base.stats,
+          ...(parsed.stats && typeof parsed.stats === 'object' ? parsed.stats : {}),
+        },
+      };
     }
   } catch {
     // ignore storage errors
