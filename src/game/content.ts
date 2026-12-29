@@ -1,11 +1,12 @@
 import { BoonDef, MetaSave, MetaUpgradeDef, Rarity, TarotId, WeaponDef } from './types';
 
-export const TOTAL_CHAMBERS = 9;
+export const TOTAL_CHAMBERS = 10;
 
 export const ACT_NAMES: Record<number, { act: string; subtitle: string }> = {
-  1: { act: '第一幕 · 廷根雾巷', subtitle: '煤气灯下的低语与阴影' },
-  2: { act: '第二幕 · 贝克兰德地窖', subtitle: '绯红之月与极光会的秘仪' },
-  3: { act: '第三幕 · 灰雾裂隙', subtitle: '时间窃贼与失控星界' },
+  1: { act: '第一幕 · 廷根雾巷', subtitle: '低中序列试炼 · 煤气灯下的低语' },
+  2: { act: '第二幕 · 贝克兰德地窖', subtitle: '半神门槛 · 绯红之月与极光秘仪' },
+  3: { act: '第三幕 · 灵界与星界裂隙', subtitle: '天使阶梯 · 直面时间窃贼阿蒙' },
+  4: { act: '终幕 · 星空神座', subtitle: '序列0真神降临 · 决战堕落造物主投影' },
 };
 
 export const SEQUENCE_LADDER: { level: number; name: string; title: string }[] = [
@@ -516,6 +517,7 @@ export function loadMetaSave(): MetaSave {
       return {
         shards: typeof parsed.shards === 'number' ? parsed.shards : 40,
         bestChamber: typeof parsed.bestChamber === 'number' ? parsed.bestChamber : 0,
+        bestSequence: typeof parsed.bestSequence === 'number' ? parsed.bestSequence : 9,
         runsCompleted: typeof parsed.runsCompleted === 'number' ? parsed.runsCompleted : 0,
         totalKills: typeof parsed.totalKills === 'number' ? parsed.totalKills : 0,
         upgrades: {
@@ -533,6 +535,7 @@ export function loadMetaSave(): MetaSave {
   return {
     shards: 40,
     bestChamber: 0,
+    bestSequence: 9,
     runsCompleted: 0,
     totalKills: 0,
     upgrades: {

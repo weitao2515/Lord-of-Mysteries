@@ -11,6 +11,7 @@ interface TouchControlsProps {
   onDash: () => void;
   onCast: () => void;
   onUltimate: () => void;
+  onToggleAutoAttack: () => void;
 }
 
 const JOY_MAX_RADIUS = 48;
@@ -24,6 +25,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
   onDash,
   onCast,
   onUltimate,
+  onToggleAutoAttack,
 }) => {
   const joyPointerId = useRef<number | null>(null);
   const joyOrigin = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -95,9 +97,7 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             background: 'radial-gradient(circle, rgba(20,21,27,0.45) 0%, rgba(12,13,16,0.72) 100%)',
           }}
         >
-          {/* Compass ticks */}
           <div className="absolute inset-2 rounded-full border border-dashed border-[#c8a258]/25" />
-          {/* Thumb knob */}
           <div
             className="absolute left-1/2 top-1/2 h-11 w-11 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#e6c882] shadow-lg"
             style={{
@@ -114,7 +114,24 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
       </div>
 
       {/* Right Half: Ergonomic Curved Action Cluster (zero-overlap radial arc) */}
-      <div className="pointer-events-auto absolute bottom-3 right-3 h-56 w-64 sm:bottom-5 sm:right-5 touch-none">
+      <div className="pointer-events-auto absolute bottom-3 right-3 h-56 w-68 sm:bottom-5 sm:right-5 touch-none">
+        {/* Auto-Attack Quick Toggle Pill (non-overlapping outer bottom-left) */}
+        <button
+          type="button"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            onToggleAutoAttack();
+          }}
+          className="absolute right-[184px] bottom-[14px] flex h-[40px] w-[54px] items-center justify-center rounded-full border text-[11px] font-bold transition active:scale-92"
+          style={{
+            borderColor: snap.autoAttack ? '#f2c96b' : 'rgba(200,162,88,0.38)',
+            backgroundColor: snap.autoAttack ? 'rgba(200,162,88,0.28)' : 'rgba(16,17,22,0.82)',
+            color: snap.autoAttack ? '#f2c96b' : '#cfc4ad',
+          }}
+        >
+          {snap.autoAttack ? '自动·开' : '自动'}
+        </button>
+
         {/* Ultimate (Outer-Left of arc) */}
         <button
           type="button"
@@ -131,7 +148,9 @@ export const TouchControls: React.FC<TouchControlsProps> = ({
             boxShadow: ultReady ? '0 0 22px rgba(242,201,107,0.5)' : 'none',
           }}
         >
-          <span className="text-xs font-bold text-[#f2c96b]">灰雾</span>
+          <span className="text-xs font-bold text-[#f2c96b]">
+            {snap.sequenceLevel === 0 ? '神国' : '灰雾'}
+          </span>
           <span className="font-mono text-[10px] text-[#efe5d2]/85">{snap.ultimateCharge}%</span>
         </button>
 
