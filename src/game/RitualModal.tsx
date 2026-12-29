@@ -124,8 +124,8 @@ export const RitualModal: React.FC<RitualModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#07080c]/90 p-4 backdrop-blur-md">
-      <div className="w-full max-w-xl rounded-2xl border border-[#c8a258]/55 bg-[#12131a]/98 p-5 sm:p-6 shadow-2xl">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center overflow-y-auto bg-[#07080c]/90 p-3 sm:p-4 backdrop-blur-md touch-pan-y">
+      <div className="my-auto w-full max-w-xl rounded-2xl border border-[#c8a258]/55 bg-[#12131a]/98 p-4 sm:p-6 shadow-2xl">
         {/* Header */}
         <div className="text-center">
           <div className="text-[11px] tracking-[0.25em] text-[#c8a258] uppercase">

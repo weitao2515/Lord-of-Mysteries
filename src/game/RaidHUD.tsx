@@ -82,7 +82,7 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
         {/* Top Row */}
         <div className="flex items-start justify-between gap-2">
           {/* Top-Left Vital & Acting Plaque */}
-          <div className="w-60 sm:w-72 rounded-xl border border-[#c8a258]/35 bg-[#101116]/90 px-3 py-2.5 shadow-xl backdrop-blur-md">
+          <div className="w-[178px] sm:w-72 rounded-xl border border-[#c8a258]/35 bg-[#101116]/90 px-2.5 py-2 sm:px-3 sm:py-2.5 shadow-xl backdrop-blur-md">
             <div className="mb-1 flex items-center justify-between gap-1">
               <div className="flex items-center gap-1.5 min-w-0">
                 <span
@@ -372,11 +372,11 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
       {/* Mid-Raid Backpack & Gray Fog Secure Case Modal */}
       {showBagModal && (
         <div
-          className="fixed inset-0 z-40 flex items-center justify-center bg-[#08090d]/80 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-40 flex items-start sm:items-center justify-center overflow-y-auto bg-[#08090d]/82 p-3 sm:p-4 backdrop-blur-sm touch-pan-y"
           onClick={onToggleBag}
         >
           <div
-            className="w-full max-w-2xl rounded-2xl border border-[#c8a258]/45 bg-[#12131a]/98 p-5 shadow-2xl"
+            className="my-auto w-full max-w-2xl rounded-2xl border border-[#c8a258]/45 bg-[#12131a]/98 p-4 sm:p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-[#c8a258]/25 pb-3">
@@ -515,8 +515,8 @@ export const RaidSummaryModal: React.FC<{
   onReturnSafehouse: () => void;
 }> = ({ outcome, onReturnSafehouse }) => {
   return (
-    <div className="flex min-h-dvh w-screen items-center justify-center bg-[#0b0c10] p-4">
-      <div className="w-full max-w-xl rounded-2xl border border-[#c8a258]/50 bg-[#12131a]/98 p-6 shadow-2xl">
+    <div className="min-h-dvh w-full bg-[#0b0c10] px-3 py-6 sm:p-6 flex flex-col items-center justify-start sm:justify-center touch-pan-y">
+      <div className="w-full max-w-xl rounded-2xl border border-[#c8a258]/50 bg-[#12131a]/98 p-5 sm:p-6 shadow-2xl">
         <div className="text-center">
           <div
             className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full border"
