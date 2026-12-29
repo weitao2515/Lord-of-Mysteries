@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -16,6 +16,7 @@ import {
   Sparkles,
   Swords,
 } from 'lucide-react';
+import { gameAssets, getArtUrl } from './assets';
 import { sound } from './audio';
 import {
   PLAYABLE_PATHWAYS,
@@ -54,6 +55,11 @@ export const NewGameScreen: React.FC<NewGamePickerProps> = ({
 }) => {
   const [groupId, setGroupId] = useState<SefirahGroupId>('sefirah_castle');
   const [selectedPw, setSelectedPw] = useState<PlayablePathwayId>('fool');
+
+  useEffect(() => {
+    gameAssets.preloadAll();
+  }, []);
+
   const group = getSefirahGroup(groupId);
   const pathways = PLAYABLE_PATHWAYS.filter((p) => p.sefirahGroup === groupId);
   const currentPw = getPathwayDef(selectedPw);
@@ -61,17 +67,26 @@ export const NewGameScreen: React.FC<NewGamePickerProps> = ({
   return (
     <div className="min-h-screen min-h-dvh w-full bg-[#0b0c10] px-3 py-5 sm:p-6 flex flex-col items-center justify-start sm:justify-center touch-pan-y">
       <div className="w-full max-w-5xl rounded-2xl border border-[#c8a258]/45 bg-[#12131a]/96 p-4 sm:p-7 shadow-2xl">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#c8a258]/25 pb-4">
-          <div>
-            <div className="text-[11px] tracking-[0.26em] text-[#c8a258] uppercase">
-              LORD OF THE MYSTERIES · EXTRACTION &amp; POTION RITUAL · v1.0.5
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#c8a258]/25 pb-4">
+          <div className="flex items-center gap-3.5">
+            <div className="h-16 w-14 shrink-0 overflow-hidden rounded-xl border border-[#c8a258]/55 bg-[radial-gradient(circle_at_50%_30%,#2c251c_0%,#111218_100%)] p-1 shadow-lg">
+              <img
+                src={getArtUrl('player_gentleman')}
+                alt="欧洲维多利亚绅士主角"
+                className="h-full w-full object-contain"
+              />
             </div>
-            <h1 className="mt-1 font-serif text-3xl sm:text-4xl font-bold text-[#efe5d2]">
-              灰雾深渊 · 诡秘搜猎与晋升
-            </h1>
-            <p className="mt-1 text-xs sm:text-sm text-[#cfc4ad]/85">
-              2D 俯视角迷雾街区「搜打撤」 × 安全屋坩埚调药 × 塔罗会交易 × 序列 9→0 互动仪式
-            </p>
+            <div>
+              <div className="text-[11px] tracking-[0.26em] text-[#c8a258] uppercase">
+                LORD OF THE MYSTERIES · EXTRACTION &amp; POTION RITUAL · v1.0.6
+              </div>
+              <h1 className="mt-1 font-serif text-2xl sm:text-4xl font-bold text-[#efe5d2]">
+                灰雾深渊 · 诡秘搜猎与晋升
+              </h1>
+              <p className="mt-1 text-xs sm:text-sm text-[#cfc4ad]/85">
+                2.5D 欧式维多利亚迷雾街区「搜打撤」 × 坩埚调药 × 塔罗会交易 × 序列 9→0 仪式
+              </p>
+            </div>
           </div>
           <button
             type="button"
@@ -250,6 +265,10 @@ export const SafehouseView: React.FC<SafehouseViewProps> = ({
     return def.category === 'relic' ? sum + def.sellPrice * qty : sum;
   }, 0);
 
+  useEffect(() => {
+    gameAssets.preloadAll();
+  }, []);
+
   return (
     <div className="min-h-screen min-h-dvh w-full bg-[#0b0c10] text-[#efe5d2] pb-12 touch-pan-y">
       <div className="mx-auto w-full max-w-6xl p-3 sm:p-5">
@@ -257,14 +276,17 @@ export const SafehouseView: React.FC<SafehouseViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#c8a258]/40 bg-[#12131a]/95 p-4 shadow-xl">
           <div className="flex items-center gap-3">
             <div
-              className="flex h-12 w-12 items-center justify-center rounded-xl border text-2xl font-bold"
+              className="relative flex h-14 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border p-0.5 shadow-lg"
               style={{
                 borderColor: `${curPw.accentColor}88`,
-                backgroundColor: `${curPw.accentColor}1c`,
-                color: curPw.accentColor,
+                background: 'radial-gradient(circle at 50% 30%, #2c251c 0%, #111218 100%)',
               }}
             >
-              {curPw.emblem}
+              <img
+                src={getArtUrl('player_gentleman')}
+                alt="欧洲维多利亚绅士主角"
+                className="h-full w-full object-contain"
+              />
             </div>
             <div>
               <div className="flex flex-wrap items-center gap-2">
@@ -285,7 +307,7 @@ export const SafehouseView: React.FC<SafehouseViewProps> = ({
                 <span>·</span>
                 <span>仪式完成 {profile.stats.ritualsCompleted} 阶</span>
                 <span>·</span>
-                <span className="font-mono text-[#c8a258]/80">v1.0.5</span>
+                <span className="font-mono text-[#c8a258]/80">v1.0.6</span>
               </div>
             </div>
           </div>
