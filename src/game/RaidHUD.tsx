@@ -78,26 +78,26 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
 
   return (
     <>
-      <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-3 sm:p-4 select-none">
+      <div className="pointer-events-none fixed inset-0 z-10 flex flex-col justify-between p-2 sm:p-4 select-none">
         {/* Top Row */}
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start justify-between gap-1.5 sm:gap-2">
           {/* Top-Left Vital & Acting Plaque */}
-          <div className="w-[178px] sm:w-72 rounded-xl border border-[#c8a258]/35 bg-[#101116]/90 px-2.5 py-2 sm:px-3 sm:py-2.5 shadow-xl backdrop-blur-md">
+          <div className="w-[158px] sm:w-72 rounded-xl border border-[#c8a258]/35 bg-[#101116]/90 px-2.5 py-1.5 sm:px-3 sm:py-2.5 shadow-xl backdrop-blur-md">
             <div className="mb-1 flex items-center justify-between gap-1">
-              <div className="flex items-center gap-1.5 min-w-0">
+              <div className="flex items-center gap-1 min-w-0">
                 <span
-                  className="shrink-0 rounded px-1.5 py-0.5 font-mono text-[11px] font-bold"
+                  className="shrink-0 rounded px-1 py-0.5 font-mono text-[10px] sm:text-[11px] font-bold"
                   style={{ backgroundColor: `${snap.pathwayColor}2a`, color: snap.pathwayColor }}
                 >
-                  {snap.sequenceLevel === 0 ? '真神0' : `序列${snap.sequenceLevel}`}
+                  {snap.sequenceLevel === 0 ? '真神0' : `S${snap.sequenceLevel}`}
                 </span>
-                <span className="truncate font-serif text-sm font-bold text-[#efe5d2]">
+                <span className="truncate font-serif text-xs sm:text-sm font-bold text-[#efe5d2]">
                   {snap.sequenceName}
                 </span>
               </div>
               {snap.marionetteCount > 0 && (
-                <span className="rounded bg-[#c8a258]/20 px-1.5 py-0.5 text-[10px] font-bold text-[#f2c96b]">
-                  秘偶×{snap.marionetteCount}
+                <span className="rounded bg-[#c8a258]/20 px-1 py-0.5 text-[9px] sm:text-[10px] font-bold text-[#f2c96b]">
+                  偶×{snap.marionetteCount}
                 </span>
               )}
             </div>
@@ -108,7 +108,7 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
                 <span className="text-[#cfc4ad]">生命</span>
                 <span className="font-mono text-[#efe5d2]">{snap.hp}/{snap.maxHp}</span>
               </div>
-              <div className="h-2 overflow-hidden rounded-full bg-black/60">
+              <div className="h-1.5 sm:h-2 overflow-hidden rounded-full bg-black/60">
                 <div
                   className="h-full rounded-full transition-all duration-100"
                   style={{ width: `${hpPct}%`, background: 'linear-gradient(90deg, #8e1e29, #d9414e)' }}
@@ -119,7 +119,7 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
             {/* Spirit */}
             <div className="mb-1">
               <div className="flex justify-between text-[10px]">
-                <span className="text-[#9be0d0]">灵性 {snap.spiritVisionOn ? '· 灵视中' : ''}</span>
+                <span className="text-[#9be0d0]">灵性{snap.spiritVisionOn ? '·视' : ''}</span>
                 <span className="font-mono text-[#cfc4ad]">{snap.spirit}/{snap.maxSpirit}</span>
               </div>
               <div className="h-1.5 overflow-hidden rounded-full bg-black/60">
@@ -131,10 +131,10 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
             </div>
 
             {/* Madness */}
-            <div className="mb-1.5">
+            <div className="mb-1">
               <div className="flex justify-between text-[10px]">
                 <span className={snap.madness >= 65 ? 'font-bold text-[#ff6b78]' : 'text-[#c8a258]'}>
-                  失控值
+                  失控
                 </span>
                 <span className="font-mono text-[#cfc4ad]">{snap.madness}%</span>
               </div>
@@ -151,9 +151,9 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
 
             {/* Acting Method & Digestion */}
             {snap.sequenceLevel > 0 && (
-              <div className="rounded-lg bg-black/40 px-2 py-1 text-[10px]">
+              <div className="rounded-lg bg-black/40 px-1.5 py-0.5 text-[10px]">
                 <div className="flex justify-between text-[#f2c96b]">
-                  <span className="truncate">扮演：{snap.actingTaskLabel}</span>
+                  <span className="truncate">{snap.actingTaskLabel}</span>
                   <span className="ml-1 shrink-0 font-mono">{snap.digestion}%</span>
                 </div>
               </div>
@@ -161,9 +161,9 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
 
             {/* Artifact Drawback Timer */}
             {art && snap.artifactTimer > 0 && (
-              <div className="mt-1 flex items-center justify-between rounded bg-[#2b1015] px-2 py-0.5 text-[10px] text-[#ff8f99]">
-                <span className="flex items-center gap-1">
-                  <AlertTriangle className="h-3 w-3" /> {art.name}反噬
+              <div className="mt-1 flex items-center justify-between rounded bg-[#2b1015] px-1.5 py-0.5 text-[10px] text-[#ff8f99]">
+                <span className="flex items-center gap-0.5 truncate">
+                  <AlertTriangle className="h-3 w-3 shrink-0" /> {art.name}
                 </span>
                 <span className="font-mono font-bold">{snap.artifactTimer}s</span>
               </div>
@@ -193,39 +193,39 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
             )}
           </div>
 
-          {/* Top-Right Zone Info, Erosion Timer & Controls (Minimap sits directly below at y=112!) */}
-          <div className="pointer-events-auto flex flex-col items-end gap-1.5">
-            <div className="flex items-center gap-2 rounded-xl border border-[#c8a258]/35 bg-[#101116]/90 px-3 py-1.5 text-xs shadow-xl backdrop-blur-md">
+          {/* Top-Right Zone Info, Erosion Timer & Controls (Minimap sits directly below!) */}
+          <div className="pointer-events-auto flex flex-col items-end gap-1">
+            <div className="flex items-center gap-1.5 sm:gap-2 rounded-xl border border-[#c8a258]/35 bg-[#101116]/90 px-2 py-1 sm:px-3 sm:py-1.5 text-[11px] sm:text-xs shadow-xl backdrop-blur-md">
               <div className="text-right">
                 <div className="font-serif font-bold text-[#efe5d2]">{snap.zoneName}</div>
-                <div className={`font-mono text-[10px] ${snap.erosionLevel >= 2 ? 'text-[#ff6b78]' : 'text-[#c8a258]'}`}>
-                  侵蚀 {mins}:{secs} · Lv.{snap.erosionLevel}
+                <div className={`font-mono text-[9px] sm:text-[10px] ${snap.erosionLevel >= 2 ? 'text-[#ff6b78]' : 'text-[#c8a258]'}`}>
+                  侵蚀 {mins}:{secs}
                 </div>
               </div>
-              <div className="h-6 w-px bg-[#c8a258]/25" />
-              <div className="text-right font-mono text-xs">
-                <div className="text-[#f2c96b]">£ {snap.goldFound}</div>
+              <div className="h-5 w-px bg-[#c8a258]/25" />
+              <div className="text-right font-mono text-[10px] sm:text-xs">
+                <div className="text-[#f2c96b]">£{snap.goldFound}</div>
                 <div className="text-[#73b3a5]">
-                  包{snap.bag.length}/{snap.bagCapacity} · 箱{snap.secureCase.length}/{snap.secureCapacity}
+                  包{snap.bag.length}/{snap.bagCapacity}·箱{snap.secureCase.length}/{snap.secureCapacity}
                 </div>
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-1">
               <button
                 type="button"
                 onClick={onToggleBag}
                 title="整理背包与灰雾安全箱 (Tab)"
-                className="flex items-center gap-1 rounded-lg border border-[#73b3a5]/55 bg-[#10181b]/90 px-2.5 py-1.5 text-xs font-bold text-[#9be0d0] hover:border-[#9be0d0]"
+                className="flex items-center gap-1 rounded-lg border border-[#73b3a5]/55 bg-[#10181b]/90 px-2 py-1.5 text-[11px] sm:text-xs font-bold text-[#9be0d0] hover:border-[#9be0d0]"
               >
                 <Backpack className="h-3.5 w-3.5" />
-                <span>背包</span>
+                <span className="hidden xs:inline sm:inline">背包</span>
               </button>
               <button
                 type="button"
                 onClick={onToggleAutoAttack}
                 title="自动攻击警觉敌人"
-                className={`flex items-center gap-1 rounded-lg border px-2 py-1.5 text-xs ${
+                className={`flex items-center gap-1 rounded-lg border px-1.5 sm:px-2 py-1.5 text-[11px] sm:text-xs ${
                   snap.autoAttack
                     ? 'border-[#f2c96b] bg-[#c8a258]/25 font-bold text-[#f2c96b]'
                     : 'border-[#c8a258]/35 bg-[#101116]/90 text-[#cfc4ad]'
@@ -238,7 +238,7 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
                 type="button"
                 onClick={onToggleControlMode}
                 title="切换触控/键鼠"
-                className="flex items-center gap-1 rounded-lg border border-[#c8a258]/35 bg-[#101116]/90 px-2 py-1.5 text-xs text-[#efe5d2]"
+                className="flex items-center gap-1 rounded-lg border border-[#c8a258]/35 bg-[#101116]/90 px-1.5 sm:px-2 py-1.5 text-[11px] sm:text-xs text-[#efe5d2]"
               >
                 {showTouchOverlay ? <Gamepad2 className="h-3.5 w-3.5 text-[#f2c96b]" /> : <Keyboard className="h-3.5 w-3.5" />}
                 <span className="hidden sm:inline">{controlMode === 'touch' ? '触控' : controlMode === 'keyboard' ? '键鼠' : '自动'}</span>
@@ -309,7 +309,7 @@ export const RaidHUD: React.FC<RaidHUDProps> = ({
 
         {/* Bottom Row: Desktop Hotkey & Consumable Dock */}
         {!showTouchOverlay && (
-          <div className="flex items-end justify-between gap-2">
+          <div className="hidden md:flex items-end justify-between gap-2">
             {/* Consumables [1][2][3] */}
             <div className="pointer-events-auto flex items-center gap-1.5">
               {CONSUMABLES.map((c) => {

@@ -2105,9 +2105,17 @@ export class RaidEngine {
   private updateCamera(dt: number) {
     const viewW = this.canvas.clientWidth || window.innerWidth;
     const viewH = this.canvas.clientHeight || window.innerHeight;
-    this.camZoom = clamp(Math.min(viewW / 1080, viewH / 700), 0.72, 1.18);
-    const tx = this.player.x + Math.cos(this.player.aimAngle) * 42;
-    const ty = this.player.y + Math.sin(this.player.aimAngle) * 32;
+    const isNarrowPhone = viewW < 520;
+    const isShortLandscape = viewH < 480;
+    if (isNarrowPhone) {
+      this.camZoom = clamp(viewW / 620, 0.54, 0.78);
+    } else if (isShortLandscape) {
+      this.camZoom = clamp(viewH / 520, 0.62, 0.92);
+    } else {
+      this.camZoom = clamp(Math.min(viewW / 1080, viewH / 700), 0.72, 1.18);
+    }
+    const tx = this.player.x + Math.cos(this.player.aimAngle) * (isNarrowPhone ? 24 : 42);
+    const ty = this.player.y + Math.sin(this.player.aimAngle) * (isNarrowPhone ? 18 : 32);
     this.camX += (tx - this.camX) * Math.min(1, dt * 7);
     this.camY += (ty - this.camY) * Math.min(1, dt * 7);
   }
@@ -2716,11 +2724,13 @@ export class RaidEngine {
     }
   }
 
-  private drawMinimap(ctx: CanvasRenderingContext2D, cssW: number, _cssH: number) {
-    const mw = 152;
-    const mh = 104;
-    const mx = cssW - mw - 14;
-    const my = 112;
+  private drawMinimap(ctx: CanvasRenderingContext2D, cssW: number, cssH: number) {
+    const isNarrow = cssW < 540;
+    const isShort = cssH < 480;
+    const mw = isNarrow ? 104 : isShort ? 108 : 152;
+    const mh = isNarrow ? 72 : isShort ? 72 : 104;
+    const mx = cssW - mw - (isNarrow ? 10 : 14);
+    const my = isNarrow ? 108 : isShort ? 106 : 112;
     const sx = mw / MAP_W;
     const sy = mh / MAP_H;
 
