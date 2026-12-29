@@ -33,9 +33,14 @@ interface GameViewProps {
   onOpenCodex: () => void;
 }
 
-function detectTouch(): boolean {
+function detectTouchOrMobile(): boolean {
   if (typeof window === 'undefined') return false;
-  return 'ontouchstart' in window || navigator.maxTouchPoints > 0;
+  return (
+    'ontouchstart' in window ||
+    navigator.maxTouchPoints > 0 ||
+    window.matchMedia('(pointer: coarse)').matches ||
+    window.innerWidth < 900
+  );
 }
 
 export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
@@ -55,12 +60,19 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
   const [showBagModal, setShowBagModal] = useState(false);
   const [muted, setMuted] = useState(false);
   const [controlMode, setControlMode] = useState<ControlMode>('auto');
-  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouch());
+  const [isTouchDevice, setIsTouchDevice] = useState<boolean>(() => detectTouchOrMobile());
 
   useEffect(() => {
     const onFirstTouch = () => setIsTouchDevice(true);
+    const onResize = () => {
+      if (window.innerWidth < 900) setIsTouchDevice(true);
+    };
     window.addEventListener('touchstart', onFirstTouch, { passive: true, once: true });
-    return () => window.removeEventListener('touchstart', onFirstTouch);
+    window.addEventListener('resize', onResize);
+    return () => {
+      window.removeEventListener('touchstart', onFirstTouch);
+      window.removeEventListener('resize', onResize);
+    };
   }, []);
 
   useEffect(() => {
