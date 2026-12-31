@@ -17,7 +17,7 @@ export type ZoneId = 'tingen_alleys' | 'backlund_catacombs' | 'spirit_reef' | 'a
 
 export type ControlMode = 'auto' | 'touch' | 'keyboard';
 
-export type AppScreen = 'new_game' | 'safehouse' | 'raid' | 'raid_summary';
+export type AppScreen = 'title' | 'new_game' | 'safehouse' | 'raid' | 'raid_summary';
 
 export type ItemCategory = 'main_material' | 'supp_material' | 'relic' | 'consumable';
 

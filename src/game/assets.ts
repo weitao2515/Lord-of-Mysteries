@@ -1,7 +1,10 @@
 /// <reference types="vite/client" />
 
 export type ArtKey =
+  | 'title_london_bg'
   | 'player_gentleman'
+  | 'player_gentleman_back'
+  | 'player_gentleman_side'
   | 'enemy_cultist'
   | 'enemy_knight'
   | 'enemy_hound'
@@ -12,6 +15,11 @@ export type ArtKey =
   | 'prop_chest_open'
   | 'prop_altar'
   | 'prop_fountain'
+  | 'prop_cauldron'
+  | 'prop_armory'
+  | 'london_townhouse'
+  | 'london_carriage'
+  | 'london_clocktower'
   | 'floor_tingen'
   | 'floor_backlund'
   | 'floor_spirit'
@@ -20,7 +28,10 @@ export type ArtKey =
   | 'wall_thin';
 
 const ALL_ART_KEYS: ArtKey[] = [
+  'title_london_bg',
   'player_gentleman',
+  'player_gentleman_back',
+  'player_gentleman_side',
   'enemy_cultist',
   'enemy_knight',
   'enemy_hound',
@@ -31,6 +42,11 @@ const ALL_ART_KEYS: ArtKey[] = [
   'prop_chest_open',
   'prop_altar',
   'prop_fountain',
+  'prop_cauldron',
+  'prop_armory',
+  'london_townhouse',
+  'london_carriage',
+  'london_clocktower',
   'floor_tingen',
   'floor_backlund',
   'floor_spirit',

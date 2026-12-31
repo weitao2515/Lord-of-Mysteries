@@ -5,7 +5,9 @@ import { RaidEngine } from './raidEngine';
 import { RaidHUD, RaidSummaryModal } from './RaidHUD';
 import { RaidTouchControls } from './RaidTouchControls';
 import { RitualModal } from './RitualModal';
+import { HubStationId, SafehouseHub } from './SafehouseHub';
 import { NewGameScreen, SafehouseView } from './SafehouseView';
+import { TitleScreen } from './TitleScreen';
 import {
   AppScreen,
   ConsumableId,
@@ -51,7 +53,8 @@ function detectTouchOrMobile(): boolean {
 
 export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
   const [profile, setProfile] = useState<PlayerProfile | null>(() => loadProfile());
-  const [screen, setScreen] = useState<AppScreen>(() => (loadProfile() ? 'safehouse' : 'new_game'));
+  const [screen, setScreen] = useState<AppScreen>('title');
+  const [hubStationModal, setHubStationModal] = useState<'deploy' | 'cauldron' | 'loadout' | 'tarot' | null>(null);
   const [activeZoneId, setActiveZoneId] = useState<ZoneId>('tingen_alleys');
   const [raidOutcome, setRaidOutcome] = useState<RaidOutcome | null>(null);
   const [raidError, setRaidError] = useState<string | null>(null);
@@ -109,7 +112,9 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
       // ignore
     }
 
-    if (screen !== 'raid') return;
+    const shouldLockCanvasViewport =
+      screen === 'raid' || (screen === 'safehouse' && !hubStationModal && !activeRitual);
+    if (!shouldLockCanvasViewport) return;
 
     const prevHtmlOverflow = document.documentElement.style.overflow;
     const prevBodyOverflow = document.body.style.overflow;
@@ -123,7 +128,7 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
       document.body.style.overflow = prevBodyOverflow;
       document.body.style.height = prevBodyHeight;
     };
-  }, [screen]);
+  }, [screen, hubStationModal, activeRitual]);
 
   const updateProfile = (updater: (prev: PlayerProfile) => PlayerProfile) => {
     setProfile((prev) => {
@@ -284,10 +289,30 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
     setActiveRitual(null);
   };
 
+  if (screen === 'title') {
+    return (
+      <TitleScreen
+        profile={profile}
+        onContinue={() => {
+          setHubStationModal(null);
+          setScreen(profile ? 'safehouse' : 'new_game');
+        }}
+        onNewJourney={() => {
+          setHubStationModal(null);
+          setScreen('new_game');
+        }}
+        onOpenCodex={onOpenCodex}
+      />
+    );
+  }
+
   if (screen === 'new_game' || !profile) {
     return (
       <NewGameScreen
-        onChoosePathway={handleChooseStartingPathway}
+        onChoosePathway={(pwId) => {
+          setHubStationModal(null);
+          handleChooseStartingPathway(pwId);
+        }}
         onOpenCodex={onOpenCodex}
       />
     );
@@ -299,6 +324,7 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
         outcome={raidOutcome}
         onReturnSafehouse={() => {
           setRaidOutcome(null);
+          setHubStationModal(null);
           setScreen('safehouse');
         }}
       />
@@ -307,94 +333,122 @@ export const GameView: React.FC<GameViewProps> = ({ onOpenCodex }) => {
 
   if (screen === 'safehouse') {
     const nextSeq = Math.max(0, profile.sequenceLevel - 1);
+    const handleOpenHubStation = (station: HubStationId) => {
+      if (station === 'codex') {
+        onOpenCodex();
+        return;
+      }
+      setHubStationModal(station);
+    };
+
     return (
       <>
-        <SafehouseView
+        <SafehouseHub
           profile={profile}
-          onStartRaid={(zoneId) => {
-            try {
-              window.scrollTo(0, 0);
-              document.documentElement.scrollTop = 0;
-              document.body.scrollTop = 0;
-            } catch {
-              // ignore
-            }
-            setActiveZoneId(zoneId);
-            setShowBagModal(false);
-            setSnap(null);
-            setScreen('raid');
-          }}
-          onSelectWeapon={(weaponId: WeaponId) =>
-            updateProfile((p) => ({ ...p, weaponId }))
-          }
-          onEquipArtifact={(equippedArtifactId: SealedArtifactId | null) =>
-            updateProfile((p) => ({ ...p, equippedArtifactId }))
-          }
-          onBuyConsumable={(id: ConsumableId) => {
-            const def = CONSUMABLES.find((c) => c.id === id);
-            if (!def || profile.gold < def.price) return;
-            sound.boonChime();
-            updateProfile((p) => ({
-              ...p,
-              gold: p.gold - def.price,
-              consumables: { ...p.consumables, [id]: (p.consumables[id] ?? 0) + 1 },
-            }));
-          }}
-          onBuyItem={(itemId: string) => {
-            const def = getItemDef(itemId);
-            if (!def.buyPrice || profile.gold < def.buyPrice) return;
-            sound.boonChime();
-            updateProfile((p) => ({
-              ...p,
-              gold: p.gold - (def.buyPrice ?? 0),
-              stash: { ...p.stash, [itemId]: (p.stash[itemId] ?? 0) + 1 },
-            }));
-          }}
-          onBuyArtifact={(id: SealedArtifactId) => {
-            const def = SEALED_ARTIFACTS.find((a) => a.id === id);
-            if (!def || profile.gold < def.price || profile.ownedArtifacts.includes(id)) return;
-            sound.boonChime();
-            updateProfile((p) => ({
-              ...p,
-              gold: p.gold - def.price,
-              ownedArtifacts: [...p.ownedArtifacts, id],
-              equippedArtifactId: p.equippedArtifactId ?? id,
-            }));
-          }}
-          onSellItem={(itemId: string) => {
-            const def = getItemDef(itemId);
-            if ((profile.stash[itemId] ?? 0) <= 0) return;
-            sound.boonChime();
-            updateProfile((p) => ({
-              ...p,
-              gold: p.gold + def.sellPrice,
-              stash: { ...p.stash, [itemId]: Math.max(0, (p.stash[itemId] ?? 0) - 1) },
-            }));
-          }}
-          onSellAllRelics={() => {
-            let earned = 0;
-            const nextStash: Record<string, number> = { ...profile.stash };
-            for (const [id, qty] of Object.entries(nextStash) as [string, number][]) {
-              const def = getItemDef(id);
-              if (def.category === 'relic' && qty > 0) {
-                earned += def.sellPrice * qty;
-                nextStash[id] = 0;
-              }
-            }
-            if (earned <= 0) return;
-            sound.boonChime();
-            updateProfile((p) => ({ ...p, gold: p.gold + earned, stash: nextStash }));
-          }}
-          onStartRitual={(targetPathwayId, switchType) =>
-            setActiveRitual({ targetPathwayId, switchType })
-          }
-          onOpenCodex={onOpenCodex}
-          onResetProfile={() => {
-            clearProfile();
-            setProfile(null);
-            setScreen('new_game');
+          vp={vp}
+          paused={Boolean(hubStationModal || activeRitual)}
+          onOpenStation={handleOpenHubStation}
+          onBackToTitle={() => {
+            setHubStationModal(null);
+            setScreen('title');
           }}
         />
+
+        {hubStationModal && (
+          <div className="fixed inset-0 z-40 overflow-y-auto bg-[#090a0f]/94 touch-pan-y">
+            <SafehouseView
+              profile={profile}
+              initialTab={hubStationModal}
+              onCloseModal={() => setHubStationModal(null)}
+              onStartRaid={(zoneId) => {
+                try {
+                  window.scrollTo(0, 0);
+                  document.documentElement.scrollTop = 0;
+                  document.body.scrollTop = 0;
+                } catch {
+                  // ignore
+                }
+                setHubStationModal(null);
+                setActiveZoneId(zoneId);
+                setShowBagModal(false);
+                setSnap(null);
+                setScreen('raid');
+              }}
+              onSelectWeapon={(weaponId: WeaponId) =>
+                updateProfile((p) => ({ ...p, weaponId }))
+              }
+              onEquipArtifact={(equippedArtifactId: SealedArtifactId | null) =>
+                updateProfile((p) => ({ ...p, equippedArtifactId }))
+              }
+              onBuyConsumable={(id: ConsumableId) => {
+                const def = CONSUMABLES.find((c) => c.id === id);
+                if (!def || profile.gold < def.price) return;
+                sound.boonChime();
+                updateProfile((p) => ({
+                  ...p,
+                  gold: p.gold - def.price,
+                  consumables: { ...p.consumables, [id]: (p.consumables[id] ?? 0) + 1 },
+                }));
+              }}
+              onBuyItem={(itemId: string) => {
+                const def = getItemDef(itemId);
+                if (!def.buyPrice || profile.gold < def.buyPrice) return;
+                sound.boonChime();
+                updateProfile((p) => ({
+                  ...p,
+                  gold: p.gold - (def.buyPrice ?? 0),
+                  stash: { ...p.stash, [itemId]: (p.stash[itemId] ?? 0) + 1 },
+                }));
+              }}
+              onBuyArtifact={(id: SealedArtifactId) => {
+                const def = SEALED_ARTIFACTS.find((a) => a.id === id);
+                if (!def || profile.gold < def.price || profile.ownedArtifacts.includes(id)) return;
+                sound.boonChime();
+                updateProfile((p) => ({
+                  ...p,
+                  gold: p.gold - def.price,
+                  ownedArtifacts: [...p.ownedArtifacts, id],
+                  equippedArtifactId: p.equippedArtifactId ?? id,
+                }));
+              }}
+              onSellItem={(itemId: string) => {
+                const def = getItemDef(itemId);
+                if ((profile.stash[itemId] ?? 0) <= 0) return;
+                sound.boonChime();
+                updateProfile((p) => ({
+                  ...p,
+                  gold: p.gold + def.sellPrice,
+                  stash: { ...p.stash, [itemId]: Math.max(0, (p.stash[itemId] ?? 0) - 1) },
+                }));
+              }}
+              onSellAllRelics={() => {
+                let earned = 0;
+                const nextStash: Record<string, number> = { ...profile.stash };
+                for (const [id, qty] of Object.entries(nextStash) as [string, number][]) {
+                  const def = getItemDef(id);
+                  if (def.category === 'relic' && qty > 0) {
+                    earned += def.sellPrice * qty;
+                    nextStash[id] = 0;
+                  }
+                }
+                if (earned <= 0) return;
+                sound.boonChime();
+                updateProfile((p) => ({ ...p, gold: p.gold + earned, stash: nextStash }));
+              }}
+              onStartRitual={(targetPathwayId, switchType) => {
+                setHubStationModal(null);
+                setActiveRitual({ targetPathwayId, switchType });
+              }}
+              onOpenCodex={onOpenCodex}
+              onResetProfile={() => {
+                clearProfile();
+                setProfile(null);
+                setHubStationModal(null);
+                setScreen('new_game');
+              }}
+            />
+          </div>
+        )}
 
         {activeRitual && (
           <RitualModal

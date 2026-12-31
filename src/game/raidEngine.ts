@@ -266,6 +266,8 @@ export class RaidEngine {
     vy: 0,
     r: 17,
     aimAngle: -Math.PI / 4,
+    moveFacing: Math.PI / 2,
+    attackOrientTimer: 0,
     hp: 120,
     maxHp: 120,
     spirit: 100,
@@ -954,6 +956,7 @@ export class RaidEngine {
   private performPrimaryAttack() {
     const p = this.player;
     if (p.attackCooldown > 0 || p.dashTimer > 0) return;
+    p.attackOrientTimer = 0.34;
 
     const w = this.weaponDef;
     const spdMult = this.hasPathwayInLineage('tyrant', 8) || this.hasPathwayInLineage('twilight_giant', 8) ? 1.18 : 1.0;
@@ -1050,6 +1053,7 @@ export class RaidEngine {
     const p = this.player;
     if (p.specialCooldown > 0) return;
     p.specialCooldown = this.weaponDef.specialCooldown;
+    p.attackOrientTimer = 0.38;
     const dmgMult = this.getDamageMult();
     const aim = p.aimAngle;
 
@@ -1599,11 +1603,14 @@ export class RaidEngine {
     if (p.speedBoostTimer > 0) moveSpd *= 1.38;
     if (this.hasPathwayInLineage('fool', 8) || this.hasPathwayInLineage('darkness', 9)) moveSpd *= 1.1;
 
+    p.attackOrientTimer = Math.max(0, p.attackOrientTimer - dt);
+
     if (p.dashTimer > 0) {
       p.dashTimer -= dt;
       const spd = this.hasPathwayInLineage('door', 9) ? 800 : 680;
       p.x += p.dashDirX * spd * dt;
       p.y += p.dashDirY * spd * dt;
+      p.moveFacing = Math.atan2(p.dashDirY, p.dashDirX);
       this.resolveWalls(p, this.hasPathwayInLineage('door', 9));
     } else {
       const mv = this.getMovementVector();
@@ -1612,7 +1619,10 @@ export class RaidEngine {
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       this.resolveWalls(p, false);
-      if (Math.hypot(mv.x, mv.y) > 0.1) p.stepPhase += dt * 11;
+      if (Math.hypot(mv.x, mv.y) > 0.1) {
+        p.stepPhase += dt * 11;
+        p.moveFacing = Math.atan2(mv.y, mv.x);
+      }
     }
 
     const useAutoAim =
@@ -2276,7 +2286,9 @@ export class RaidEngine {
 
     ctx.restore();
 
-    // Softened Atmospheric Vignette (Victorian fog / Spirit Vision / Crimson Moon)
+    // Softened Atmospheric Vignette + Subtle London Night Drizzle & Drifting Mist
+    this.drawLondonWeatherOverlay(ctx, cssW, cssH);
+
     const vGrad = ctx.createRadialGradient(
       cssW / 2,
       cssH / 2,
@@ -2299,6 +2311,35 @@ export class RaidEngine {
     // Corner Tactical Minimap
     this.drawMinimap(ctx, cssW, cssH);
 
+    ctx.restore();
+  }
+
+  private drawLondonWeatherOverlay(ctx: CanvasRenderingContext2D, cssW: number, cssH: number) {
+    ctx.save();
+    // Subtle drifting London silver-blue fog bands
+    for (let i = 0; i < 3; i++) {
+      const fx = ((this.time * (18 + i * 9) + i * 270) % (cssW + 320)) - 160;
+      const fy = cssH * (0.2 + i * 0.28);
+      const fg = ctx.createRadialGradient(fx, fy, 12, fx, fy, 190);
+      fg.addColorStop(0, this.spiritVisionOn ? 'rgba(115, 200, 190, 0.08)' : 'rgba(175, 190, 210, 0.065)');
+      fg.addColorStop(1, 'rgba(175, 190, 210, 0)');
+      ctx.fillStyle = fg;
+      ctx.beginPath();
+      ctx.arc(fx, fy, 190, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Fine diagonal 19th-century London drizzle streaks (super lightweight)
+    ctx.strokeStyle = this.spiritVisionOn ? 'rgba(140, 224, 214, 0.14)' : 'rgba(205, 218, 234, 0.12)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 0; i < 16; i++) {
+      const rx = ((i * 97 + this.time * 95) % (cssW + 60)) - 30;
+      const ry = ((i * 139 + this.time * 430) % (cssH + 60)) - 30;
+      ctx.moveTo(rx, ry);
+      ctx.lineTo(rx - 5, ry + 16);
+    }
+    ctx.stroke();
     ctx.restore();
   }
 
@@ -2327,26 +2368,100 @@ export class RaidEngine {
       ctx.fillRect(BORDER, BORDER, MAP_W - BORDER * 2, MAP_H - BORDER * 2);
     }
 
-    // Subtle Victorian stone courtyard flagstones & decorative avenues
+    // 19th-Century Victorian London Granite Carriage Roads, Raised Sidewalk Curbs & Wet Puddles!
     ctx.save();
-    ctx.strokeStyle = this.spiritVisionOn ? 'rgba(115, 179, 165, 0.22)' : 'rgba(200, 162, 88, 0.16)';
+    const drawLondonRoad = (rx: number, ry: number, rw: number, rh: number, horizontal: boolean) => {
+      // Darker wet granite carriage road surface
+      ctx.fillStyle = this.spiritVisionOn ? 'rgba(10, 32, 40, 0.42)' : 'rgba(14, 16, 22, 0.44)';
+      ctx.fillRect(rx, ry, rw, rh);
+      // Raised Victorian limestone curbstones lining both sides
+      ctx.strokeStyle = this.spiritVisionOn ? 'rgba(115, 195, 185, 0.34)' : 'rgba(182, 164, 132, 0.36)';
+      ctx.lineWidth = 4;
+      if (horizontal) {
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx + rw, ry);
+        ctx.moveTo(rx, ry + rh);
+        ctx.lineTo(rx + rw, ry + rh);
+        ctx.stroke();
+        // Subtle twin iron tram/carriage wheel tracks
+        ctx.strokeStyle = 'rgba(215, 198, 162, 0.14)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([28, 18]);
+        ctx.beginPath();
+        ctx.moveTo(rx + 24, ry + rh * 0.35);
+        ctx.lineTo(rx + rw - 24, ry + rh * 0.35);
+        ctx.moveTo(rx + 24, ry + rh * 0.65);
+        ctx.lineTo(rx + rw - 24, ry + rh * 0.65);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(rx, ry);
+        ctx.lineTo(rx, ry + rh);
+        ctx.moveTo(rx + rw, ry);
+        ctx.lineTo(rx + rw, ry + rh);
+        ctx.stroke();
+        ctx.strokeStyle = 'rgba(215, 198, 162, 0.14)';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([28, 18]);
+        ctx.beginPath();
+        ctx.moveTo(rx + rw * 0.35, ry + 24);
+        ctx.lineTo(rx + rw * 0.35, ry + rh - 24);
+        ctx.moveTo(rx + rw * 0.65, ry + 24);
+        ctx.lineTo(rx + rw * 0.65, ry + rh - 24);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    };
+
+    // Main East-West Backlund/Whitechapel Carriage Avenue
+    drawLondonRoad(BORDER + 16, 955, MAP_W - BORDER * 2 - 32, 138, true);
+    // Spawn High Street running North-South from Blackthorn Security
+    drawLondonRoad(255, 955, 200, MAP_H - BORDER - 975, false);
+    // Central Westminster Boulevard leading North to the Clocktower Plaza
+    drawLondonRoad(1045, BORDER + 16, 175, MAP_H - BORDER * 2 - 32, false);
+    // Eastern Dockside Carriage Lane
+    drawLondonRoad(1910, 815, 165, MAP_H - BORDER - 835, false);
+
+    // Shimmering London rain puddles reflecting warm amber gaslight on the granite avenues
+    const puddles = [
+      { x: 350, y: 1365, rx: 38, ry: 18 },
+      { x: 430, y: 1520, rx: 32, ry: 14 },
+      { x: 760, y: 1020, rx: 46, ry: 18 },
+      { x: 1130, y: 1140, rx: 42, ry: 18 },
+      { x: 1560, y: 1015, rx: 48, ry: 20 },
+      { x: 1980, y: 1050, rx: 40, ry: 16 },
+    ];
+    for (const pd of puddles) {
+      const pg = ctx.createRadialGradient(pd.x, pd.y, 4, pd.x, pd.y, pd.rx);
+      pg.addColorStop(0, this.spiritVisionOn ? 'rgba(110, 198, 190, 0.22)' : 'rgba(240, 182, 92, 0.18)');
+      pg.addColorStop(0.65, 'rgba(30, 44, 62, 0.28)');
+      pg.addColorStop(1, 'rgba(16, 20, 30, 0)');
+      ctx.fillStyle = pg;
+      ctx.beginPath();
+      ctx.ellipse(pd.x, pd.y, pd.rx, pd.ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Central Plaza octagonal gothic paving ring around the fountain & clocktower
+    ctx.strokeStyle = this.spiritVisionOn ? 'rgba(115, 179, 165, 0.26)' : 'rgba(200, 162, 88, 0.22)';
     ctx.lineWidth = 3;
-    // Central Plaza octagonal gothic paving ring around the fountain at (1140, 860)
     ctx.beginPath();
-    ctx.arc(1140, 860, 148, 0, Math.PI * 2);
+    ctx.arc(1140, 860, 162, 0, Math.PI * 2);
     ctx.stroke();
-    ctx.fillStyle = this.spiritVisionOn ? 'rgba(28, 72, 80, 0.18)' : 'rgba(38, 32, 26, 0.26)';
+    ctx.fillStyle = this.spiritVisionOn ? 'rgba(28, 72, 80, 0.20)' : 'rgba(38, 32, 26, 0.28)';
     ctx.fill();
     ctx.beginPath();
-    ctx.arc(1140, 860, 112, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(230, 200, 130, 0.22)';
+    ctx.arc(1140, 860, 118, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(230, 200, 130, 0.26)';
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     // Spawn courtyard antique stone emblem ring around Blackthorn Security (340, 1460)
     ctx.beginPath();
     ctx.arc(340, 1460, 92, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(200, 162, 88, 0.26)';
+    ctx.strokeStyle = 'rgba(200, 162, 88, 0.28)';
     ctx.lineWidth = 2;
     ctx.setLineDash([12, 8]);
     ctx.stroke();
@@ -2566,10 +2681,48 @@ export class RaidEngine {
       queue.push({ sortY: w.y + w.h, draw: () => this.drawSingleWall(ctx, w) });
     }
 
+    // 19th-Century Victorian London Brick Townhouses flanking alleys & squares
+    const townhouses = [
+      { x: 170, y: 1270, h: 215, flip: false },
+      { x: 730, y: 1295, h: 215, flip: true },
+      { x: 640, y: 530, h: 220, flip: false },
+      { x: 920, y: 530, h: 220, flip: true },
+      { x: 1550, y: 440, h: 225, flip: false },
+      { x: 1680, y: 1130, h: 220, flip: true },
+      { x: 2010, y: 785, h: 220, flip: false },
+      { x: 165, y: 690, h: 215, flip: false },
+    ];
+    for (const th of townhouses) {
+      queue.push({
+        sortY: th.y + 18,
+        draw: () => this.drawLondonProp(ctx, 'london_townhouse', th.x, th.y + 24, th.h, th.flip, 88),
+      });
+    }
+
+    // Parked 19th-Century Victorian Black-Lacquer London Carriages along the granite avenues
+    const carriages = [
+      { x: 475, y: 1565, flip: false },
+      { x: 790, y: 1020, flip: true },
+      { x: 1410, y: 1030, flip: false },
+      { x: 1995, y: 1220, flip: true },
+    ];
+    for (const car of carriages) {
+      queue.push({
+        sortY: car.y + 14,
+        draw: () => this.drawLondonProp(ctx, 'london_carriage', car.x, car.y + 24, 108, car.flip, 52),
+      });
+    }
+
+    // Iconic London Victorian Gothic Clocktower Landmark overlooking Central Plaza
+    queue.push({
+      sortY: 750 + 30,
+      draw: () => this.drawLondonProp(ctx, 'london_clocktower', 1245, 785, 255, false, 64),
+    });
+
     // Central Gothic Plaza Fountain Landmark
     queue.push({
       sortY: 860 + 26,
-      draw: () => this.drawPlazaFountain(ctx, 1140, 860),
+      draw: () => this.drawPlazaFountain(ctx, 1110, 865),
     });
 
     // Victorian Cast-Iron Gaslamps
@@ -2615,6 +2768,26 @@ export class RaidEngine {
     for (const item of queue) {
       item.draw();
     }
+  }
+
+  private drawLondonProp(
+    ctx: CanvasRenderingContext2D,
+    key: ArtKey,
+    x: number,
+    footY: number,
+    height: number,
+    flipX: boolean,
+    shadowRx: number
+  ) {
+    const img = gameAssets.getImage(key);
+    if (!img) return;
+    ctx.save();
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.44)';
+    ctx.beginPath();
+    ctx.ellipse(x, footY - 12, shadowRx, shadowRx * 0.42, 0, 0, Math.PI * 2);
+    ctx.fill();
+    this.drawGroundedSprite(ctx, img, x, footY, height, flipX, 0);
+    ctx.restore();
   }
 
   private drawPlazaFountain(ctx: CanvasRenderingContext2D, x: number, y: number) {
@@ -2904,11 +3077,13 @@ export class RaidEngine {
     ctx.ellipse(0, 14, 24, 10.5, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    // Subtle golden aim-direction chevron around boots so combat aiming is unmistakable
+    const displayAngle = p.attackOrientTimer > 0 ? p.aimAngle : p.moveFacing;
+
+    // Subtle golden movement/aim chevron around boots
     ctx.save();
-    ctx.translate(Math.cos(p.aimAngle) * 29, 10 + Math.sin(p.aimAngle) * 14);
-    ctx.rotate(p.aimAngle);
-    ctx.fillStyle = '#f2c96b';
+    ctx.translate(Math.cos(displayAngle) * 29, 10 + Math.sin(displayAngle) * 14);
+    ctx.rotate(displayAngle);
+    ctx.fillStyle = p.attackOrientTimer > 0 ? '#ff8f70' : '#f2c96b';
     ctx.beginPath();
     ctx.moveTo(7, 0);
     ctx.lineTo(-3, -4);
@@ -2948,12 +3123,20 @@ export class RaidEngine {
       ctx.stroke();
     }
 
-    // European Victorian Gentleman Sprite!
-    const img = gameAssets.getImage('player_gentleman');
+    // 4-Directional European Victorian Gentleman Sprite (follows movement angle & snaps to aim on attack!)
+    const s = Math.sin(displayAngle);
+    const c = Math.cos(displayAngle);
+    let dirKey: ArtKey = 'player_gentleman_side';
+    if (s < -0.58) {
+      dirKey = 'player_gentleman_back';
+    } else if (s > 0.58) {
+      dirKey = 'player_gentleman';
+    }
+    const img = gameAssets.getImage(dirKey) || gameAssets.getImage('player_gentleman');
     const moving = Math.hypot(p.vx, p.vy) > 12;
     const walkBob = moving ? Math.abs(Math.sin(p.stepPhase)) * 5 : Math.sin(this.time * 2.6) * 1.4;
     const walkTilt = moving ? Math.sin(p.stepPhase) * 0.045 : 0;
-    const flipX = Math.cos(p.aimAngle) < 0;
+    const flipX = c < 0;
 
     if (img) {
       this.drawGroundedSprite(ctx, img, 0, 18 - walkBob, 92, flipX, walkTilt);
