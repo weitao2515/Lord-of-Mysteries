@@ -78,7 +78,7 @@ export const NewGameScreen: React.FC<NewGamePickerProps> = ({
             </div>
             <div>
               <div className="text-[11px] tracking-[0.26em] text-[#c8a258] uppercase">
-                LORD OF THE MYSTERIES · EXTRACTION &amp; POTION RITUAL · v1.0.6
+                LORD OF THE MYSTERIES · EXTRACTION &amp; POTION RITUAL · v1.0.7
               </div>
               <h1 className="mt-1 font-serif text-2xl sm:text-4xl font-bold text-[#efe5d2]">
                 灰雾深渊 · 诡秘搜猎与晋升
@@ -191,6 +191,8 @@ export const NewGameScreen: React.FC<NewGamePickerProps> = ({
 
 interface SafehouseViewProps {
   profile: PlayerProfile;
+  initialTab?: 'deploy' | 'cauldron' | 'loadout' | 'tarot';
+  onCloseModal?: () => void;
   onStartRaid: (zoneId: ZoneId) => void;
   onSelectWeapon: (id: WeaponId) => void;
   onEquipArtifact: (id: SealedArtifactId | null) => void;
@@ -206,6 +208,8 @@ interface SafehouseViewProps {
 
 export const SafehouseView: React.FC<SafehouseViewProps> = ({
   profile,
+  initialTab = 'deploy',
+  onCloseModal,
   onStartRaid,
   onSelectWeapon,
   onEquipArtifact,
@@ -218,10 +222,14 @@ export const SafehouseView: React.FC<SafehouseViewProps> = ({
   onOpenCodex,
   onResetProfile,
 }) => {
-  const [tab, setTab] = useState<'deploy' | 'cauldron' | 'loadout' | 'tarot'>('deploy');
+  const [tab, setTab] = useState<'deploy' | 'cauldron' | 'loadout' | 'tarot'>(initialTab);
   const [selectedZone, setSelectedZone] = useState<ZoneId>('tingen_alleys');
   const [cauldronTargetPw, setCauldronTargetPw] = useState<PlayablePathwayId>(profile.pathwayId);
   const [showForbiddenCauldron, setShowForbiddenCauldron] = useState(false);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   const curPw = getPathwayDef(profile.pathwayId);
   const curSeq = getSequenceNode(profile.pathwayId, profile.sequenceLevel);
@@ -307,7 +315,7 @@ export const SafehouseView: React.FC<SafehouseViewProps> = ({
                 <span>·</span>
                 <span>仪式完成 {profile.stats.ritualsCompleted} 阶</span>
                 <span>·</span>
-                <span className="font-mono text-[#c8a258]/80">v1.0.6</span>
+                <span className="font-mono text-[#c8a258]/80">v1.0.7</span>
               </div>
             </div>
           </div>
@@ -316,6 +324,15 @@ export const SafehouseView: React.FC<SafehouseViewProps> = ({
             <div className="flex items-center gap-1.5 rounded-xl border border-[#f2c96b]/45 bg-[#f2c96b]/12 px-3.5 py-2 font-mono text-sm font-bold text-[#f2c96b]">
               <Coins className="h-4 w-4" /> £ {profile.gold}
             </div>
+            {onCloseModal && (
+              <button
+                type="button"
+                onClick={onCloseModal}
+                className="flex items-center gap-1.5 rounded-xl border border-[#f2c96b] bg-[#2a2115] px-3.5 py-2 text-xs font-bold text-[#fff3d2] shadow hover:bg-[#3a2d1b]"
+              >
+                返回据点大厅
+              </button>
+            )}
             <button
               type="button"
               onClick={onOpenCodex}
